@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "local.embed",
+  "version": "1.0.0",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "driver": "ollama-embed",
+  "input": "text@1",
+  "output": "vector@1/embeddinggemma/768"
+}
+

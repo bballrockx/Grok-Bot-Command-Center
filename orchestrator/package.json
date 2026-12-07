@@ -1,0 +1,12 @@
+{
+  "name": "local-orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first, signed tool registry and encrypted peer state",
+  "engines": { "node": ">=24.14.0" },
+  "bin": { "local-orch": "./bin/orch.mjs" },
+  "exports": "./src/index.mjs",
+  "scripts": { "test": "node --test", "demo": "node examples/demo.mjs" }
+}
+

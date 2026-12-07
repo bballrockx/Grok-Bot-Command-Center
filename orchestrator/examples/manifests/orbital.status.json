@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "orbital.status",
+  "version": "1.0.0",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "driver": "mcp-tool",
+  "input": "object@1",
+  "output": "object@1"
+}
+

@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Infinite Ops Command Center — Combined (test copy)</title>
+<style>
+:root{--bg:#02040a;--panel:rgba(6,12,24,.92);--edge:#ff9c3a;--txt:#e8f1ff;--dim:#8ea3c4;--cyan:#59d8ff;
+  --active:#38f28a;--waiting:#ffb627;--idle:#7d8796;--blocked:#ff3b3b;--unknown:#8ec8ff;--inactive:#8b7ca8;
+  --hud-top:96px;--font:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--font);overflow:hidden;
+  -webkit-tap-highlight-color:transparent;touch-action:none;user-select:none}
+#scene{position:fixed;inset:0}
+#labels{position:fixed;inset:0;pointer-events:none}
+canvas{display:block}
+/* ---------- HUD ---------- */
+#topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:stretch;gap:8px;padding:10px 12px;pointer-events:none;z-index:5}
+.lc-pill{background:var(--edge);color:#000;border-radius:18px 4px 4px 18px;padding:6px 14px 6px 16px;font-weight:800;
+  letter-spacing:.14em;text-transform:uppercase;font-size:13px;display:flex;align-items:center;white-space:nowrap}
+.lc-block{background:rgba(10,18,34,.8);border:1px solid #2a3b5c;border-radius:4px;padding:5px 10px;font-size:12px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;flex-direction:column;justify-content:center;white-space:nowrap}
+.lc-block b{color:var(--txt);font-size:13px;letter-spacing:.06em}
+#cond{border-radius:4px 18px 18px 4px;min-width:150px}
+#cond.green{background:#16351f;border-color:#38f28a}#cond.green b{color:#38f28a}
+#cond.yellow{background:#3a2b07;border-color:#ffb627}#cond.yellow b{color:#ffb627}
+#cond.red{background:#3d0909;border-color:#ff3b3b;animation:blink 1s infinite}#cond.red b{color:#ff5b5b}
+#cond.standby{background:#0d2238;border-color:#59d8ff}#cond.standby b{color:#59d8ff}
+.spacer{flex:1}
+#controls{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:6}
+#controls button,#crewBtn{pointer-events:auto;background:rgba(10,18,34,.85);color:var(--txt);border:1px solid #33507d;border-left:6px solid var(--cyan);
+  border-radius:4px 16px 16px 4px;padding:9px 14px;font:700 12px var(--font);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;min-width:120px;text-align:left}
+#controls button:hover,#crewBtn:hover{background:rgba(30,50,90,.9)}
+#controls button.off{border-left-color:#555;color:var(--dim)}
+#resetBtn{border-left-color:var(--edge)!important}
+/* roster */
+#crewBtn{position:fixed;left:12px;top:calc(var(--hud-top) + 8px);z-index:6;border-left-color:var(--edge)}
+#roster{position:fixed;left:12px;top:calc(var(--hud-top) + 50px);bottom:12px;width:250px;overflow:auto;z-index:6;background:var(--panel);border:1px solid #23375a;
+  border-radius:6px;padding:8px 8px 10px;pointer-events:auto;transition:transform .35s ease,opacity .35s;scrollbar-width:thin}
+#roster.hidden{transform:translateX(-120%);opacity:0}
+#roster h4{margin:10px 4px 4px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;padding:3px 8px;border-radius:10px 2px 2px 10px;color:#000}
+.crew{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;font-size:13px}
+.crew:hover,.crew.sel{background:rgba(89,216,255,.12)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;background:currentColor}
+.s-active{color:var(--active)}.s-waiting{color:var(--waiting)}.s-idle{color:var(--idle)}.s-blocked{color:var(--blocked)}.s-unknown{color:var(--unknown)}.s-inactive{color:var(--inactive)}
+.crew .nm{flex:1}.crew .st{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+/* ---- v3: tabbed roster (inbox / crew / routines / changes) ---- */
+#roster{width:318px;padding:0;overflow:hidden;display:flex;flex-direction:column}
+#rtabs{display:flex;gap:3px;padding:8px 8px 0;flex:none}
+#rtabs button{flex:1;background:rgba(10,18,34,.85);color:var(--dim);border:1px solid #2a3b5c;border-radius:10px 10px 0 0;border-bottom:0;padding:6px 2px;font:700 10px var(--font);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+#rtabs button.on{color:#000;background:var(--edge);border-color:var(--edge)}
+#rtabs .n{display:inline-block;min-width:16px;padding:0 4px;margin-left:3px;border-radius:8px;background:rgba(255,255,255,.14);font-size:10px}
+#rtabs button.on .n{background:rgba(0,0,0,.2)}
+#rtabs .n.red{background:var(--blocked);color:#fff}
+#rsearchrow{display:flex;gap:6px;padding:8px;border-bottom:1px solid #22385d;flex:none}
+#rsearch{flex:1;min-width:0;background:#07101c;color:var(--txt);border:1px solid #2b4370;border-radius:6px;padding:7px 9px;font:13px var(--font);user-select:text}
+#rsearch:focus{outline:0;border-color:var(--cyan)}
+#rbody{flex:1;overflow:auto;padding:2px 8px 10px;scrollbar-width:thin}
+#rfoot{flex:none;padding:6px 10px;font-size:10.5px;color:var(--dim);border-top:1px solid #22385d;letter-spacing:.04em}
+.crew .pinb{background:none;border:0;color:var(--dim);cursor:pointer;font-size:14px;padding:0 2px;line-height:1}
+.crew .pinb.on,.crew .pinb:hover{color:var(--waiting)}
+.stl{font-size:10px;color:var(--waiting);white-space:nowrap}
+.ib{border:1px solid #23375a;border-radius:6px;padding:8px 9px;margin:6px 0;background:rgba(10,18,34,.55);cursor:pointer}
+.ib:hover,.ib.sel{background:rgba(89,216,255,.1)}
+.ib.sel{border-color:var(--cyan)}
+.ib .ibh{display:flex;align-items:center;gap:7px;font-size:13px;flex-wrap:wrap}
+.ib .age{margin-left:auto;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--waiting);white-space:nowrap}
+.ib .ibt{font-size:12.5px;line-height:1.4;color:#cfe0ff;margin:5px 0 6px;user-select:text}
+.ib .ibb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ib .lp{font-size:11px;color:var(--dim);margin-top:5px}
+.mini{display:inline-block;background:rgba(89,216,255,.12);color:var(--cyan);border:1px solid #2a6c9a;border-radius:12px;padding:3px 9px;font:700 10.5px var(--font);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.mini:hover{background:rgba(89,216,255,.24)}
+.mini.done{color:var(--active);border-color:var(--active)}
+.mini.dis{color:#f0c27a;border-color:#7a5a28;background:rgba(255,182,39,.12)}
+.mini.dis:hover{background:rgba(255,182,39,.24)}
+.ib-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:6px 0 8px}
+.ib-bar .note{margin:0;flex:1;min-width:0}
+.ib-bar h4.dis{margin:14px 0 0;flex:1;background:#1c2a44;color:#c9d6ee}
+.ib.dim{opacity:.72}
+#inbox-dismissed{margin:8px 0 12px;border:1px solid #23375a;border-radius:6px;padding:2px 8px 8px;background:rgba(10,18,34,.4)}
+#inbox-dismissed summary{cursor:pointer;color:#c9d6ee;font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;padding:8px 2px;list-style:none}
+#inbox-dismissed summary::-webkit-details-marker,#inbox-dismissed summary::marker{display:none}
+#inbox-dismissed summary:before{content:'▸ ';color:var(--dim)}
+#inbox-dismissed[open] summary:before{content:'▾ '}
+#inbox-dismissed .ib-bar{margin:0 0 6px}
+.rtag{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);border:1px solid #33507d;border-radius:9px;padding:1px 7px}
+.hchip{display:inline-block;padding:1px 7px;border-radius:9px;font:700 9.5px var(--font);letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;margin-left:auto}
+.h-stalled{color:var(--blocked)}.h-ok{color:var(--active)}.h-unverified{color:var(--unknown)}.h-disabled,.h-never-run{color:var(--idle)}
+.chg{font-size:12.5px;line-height:1.4;margin:7px 0;padding-left:10px;border-left:3px solid var(--cyan);color:#cfe0ff;user-select:text}
+.chg.k-added,.chg.k-ask-cleared{border-left-color:var(--active)}
+.chg.k-removed,.chg.k-routine{border-left-color:var(--blocked)}
+.chg.k-ask-new,.chg.k-status{border-left-color:var(--waiting)}
+.note{font-size:11.5px;color:var(--dim);line-height:1.4;margin:6px 2px}
+#rbody h4.pin{background:#fff}
+#panel .pinbtn{margin-left:auto;background:none;border:1px solid #3a557f;color:var(--txt);border-radius:16px;height:32px;padding:0 10px;font:700 12px var(--font);cursor:pointer}
+#panel .pinbtn:hover{border-color:var(--waiting);color:var(--waiting)}
+#help{position:fixed;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;background:rgba(2,4,10,.72)}
+#help[hidden]{display:none}
+#help .card{background:var(--panel);border:1px solid #2b4370;border-radius:10px;padding:18px 22px;max-width:460px;width:calc(100% - 40px);box-shadow:0 0 40px rgba(89,216,255,.2)}
+#help h3{margin:0 0 10px;letter-spacing:.14em;text-transform:uppercase;font-size:14px;color:var(--cyan)}
+#help table{border-collapse:collapse;width:100%;font-size:13px}
+#help td{padding:3px 0;vertical-align:top}#help td:first-child{width:120px;color:var(--edge);font-weight:700;white-space:nowrap}
+#help kbd{background:#0b1830;border:1px solid #33507d;border-radius:4px;padding:0 5px;font:700 12px var(--font)}
+.plate .stg{font-weight:700;opacity:.75;font-size:10px;letter-spacing:.04em}
+.plate .pinstar{font-size:11px}
+#asof .old{color:var(--waiting)}
+/* side panel */
+#panel{position:fixed;top:calc(var(--hud-top) + 8px);right:12px;width:380px;max-height:calc(100% - var(--hud-top) - 24px);overflow:auto;z-index:7;background:var(--panel);
+  border:1px solid #2b4370;border-radius:8px;padding:0 0 14px;pointer-events:auto;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 0 40px rgba(89,216,255,.15)}
+#panel.open{transform:none}
+#panel .hdr{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #22385d;position:sticky;top:0;background:inherit;border-radius:8px 8px 0 0}
+#panel .bar{width:10px;align-self:stretch;border-radius:6px}
+#panel h2{margin:0;font-size:22px;letter-spacing:.06em}
+#panel .dept{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+#panel .x{margin-left:auto;background:none;border:1px solid #3a557f;color:var(--txt);border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer}
+#panel .sec{padding:10px 16px 0}
+#panel .lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin-bottom:4px}
+#panel .val{font-size:14.5px;line-height:1.45;color:var(--txt);user-select:text}
+#panel .chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:12px;border:1px solid currentColor;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+#panel .src{font-size:11px;color:var(--dim);padding:12px 16px 0}
+#panel ul{margin:2px 0 0;padding-left:18px}#panel li{margin:4px 0;font-size:14px;line-height:1.4}
+#panel{width:400px}
+#panel .chat-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;box-sizing:border-box;
+  background:var(--edge);color:#000;border:0;border-radius:8px;font:800 13px var(--font);letter-spacing:.12em;text-transform:uppercase;
+  text-decoration:none;cursor:pointer}
+#panel .chat-btn:hover{filter:brightness(1.08)}
+#panel .chat-btn.secondary{background:rgba(89,216,255,.12);color:var(--cyan);border:1px solid #2a6c9a}
+#panel .chat-btn[aria-disabled="true"],#panel .chat-btn.disabled{opacity:.45;pointer-events:none;cursor:not-allowed}
+#panel .chat-note{font-size:12px;color:var(--dim);line-height:1.45;margin-top:8px}
+#panel .picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;max-height:150px;overflow:auto;scrollbar-width:thin}
+#panel .pick{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:14px;border:1px solid #33507d;
+  background:rgba(10,18,34,.85);color:var(--txt);font:600 12px var(--font);cursor:pointer}
+#panel .pick .dot{width:8px;height:8px}
+#panel .pick.on{border-color:var(--cyan);background:rgba(89,216,255,.16)}
+#panel .handoff{display:block;width:100%;min-height:76px;resize:vertical;background:#07101c;color:var(--txt);
+  border:1px solid #2b4370;border-radius:6px;padding:8px;font:13px/1.45 var(--font);margin-top:6px;box-sizing:border-box}
+#panel .row-btns{display:flex;gap:8px;margin-top:8px}
+#panel .row-btns .chat-btn{flex:1;padding:10px 8px;font-size:11px}
+#panel .copied{color:var(--active);font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-top:6px;min-height:1em}
+#panel .chat-actions{position:sticky;bottom:0;background:var(--panel);padding:8px 16px 12px;margin-top:8px;border-top:1px solid #22385d}
+#panel .handoff{min-height:58px}
+#panel a.wait-link{color:var(--cyan);text-decoration:none;font-size:12px;letter-spacing:.06em}
+#panel a.wait-link:hover{text-decoration:underline}
+@media (max-width:760px){ #panel{width:auto} }
+/* labels */
+.plate{pointer-events:auto;cursor:pointer;padding:3px 10px 3px 8px;border-radius:12px 3px 3px 12px;font-size:12px;font-weight:800;letter-spacing:.1em;
+  text-transform:uppercase;color:#000;white-space:nowrap;display:flex;align-items:center;gap:6px;box-shadow:0 0 14px rgba(0,0,0,.6),0 0 10px var(--c);
+  transition:opacity .3s;background:var(--c)}
+.plate .dot{width:8px;height:8px;border:1px solid rgba(0,0,0,.5)}
+.plate.blocked{animation:redplate 1s infinite}
+.bubble{pointer-events:auto;cursor:pointer;transform:translateY(-50%);max-width:210px;background:rgba(4,10,22,.88);border:1px solid var(--c);color:var(--txt);
+  font-size:11px;line-height:1.3;padding:5px 8px;border-radius:8px;position:relative;transition:opacity .3s;box-shadow:0 0 12px rgba(0,0,0,.6)}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--c)}
+.deptlabel{font-size:11px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;opacity:.75;white-space:nowrap;text-shadow:0 0 8px currentColor}
+.captain{pointer-events:auto;cursor:pointer;background:#fff;color:#000;border-radius:14px;padding:3px 12px;font-size:12px;font-weight:800;letter-spacing:.14em;box-shadow:0 0 16px #fff8}
+/* top chrome: live feed first, then LCARS topbar */
+#hud-top{position:fixed;top:0;left:0;right:0;z-index:8;pointer-events:none}
+#hud-top #topbar{position:relative;top:auto;left:auto;right:auto}
+#ticker{position:relative;left:auto;right:auto;bottom:auto;height:42px;background:linear-gradient(90deg,#ff9c3a 0 120px,rgba(5,10,20,.92) 120px);
+  display:flex;align-items:center;overflow:hidden;border-bottom:1px solid #2a3b5c;pointer-events:auto}
+#ticker .tag{width:120px;flex:none;color:#000;font-weight:800;letter-spacing:.14em;font-size:12px;text-align:center}
+#ticker .wrap{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#ticker .track{display:inline-block;padding-left:100%;animation:tick 160s linear infinite;font-size:13px}
+#ticker .item{margin-right:46px}#ticker .item b{letter-spacing:.08em}
+#redvig{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 160px 40px rgba(255,0,0,.55)}
+body.redalert #redvig{animation:vig 1.6s ease-in-out infinite}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;background:var(--bg);
+  transition:opacity .8s;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:var(--cyan)}
+#loading .ring{width:70px;height:70px;border-radius:50%;border:3px solid #13314d;border-top-color:var(--edge);animation:spin 1s linear infinite}
+#loading.gone{opacity:0;pointer-events:none}
+#err{display:none;position:fixed;inset:auto 20px 20px;z-index:30;background:#3d0909;border:1px solid #f55;padding:12px;border-radius:6px;font-size:13px}
+@keyframes tick{to{transform:translateX(-100%)}}
+@keyframes blink{50%{filter:brightness(1.6)}}
+@keyframes redplate{50%{box-shadow:0 0 24px #ff2020,0 0 4px #fff}}
+@keyframes vig{0%,100%{opacity:.15}50%{opacity:.9}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+
+/* ---- zoom rail + exterior labels ---- */
+#zoomrail{position:fixed;right:14px;top:calc(var(--hud-top) + 120px);bottom:270px;width:92px;z-index:5;pointer-events:none;min-height:150px}
+#zoomrail .zt{position:absolute;right:8px;top:0;bottom:0;width:6px;border-radius:3px;background:linear-gradient(#1c4d86,#2b6cb0 35%,#ff9c3a);opacity:.85;pointer-events:auto;cursor:ns-resize;touch-action:none}
+#zoomrail .zt::before{content:"";position:absolute;left:-14px;right:-14px;top:0;bottom:0}
+#zoomrail .zth{position:absolute;right:3px;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:#fff;border:3px solid #ff9c3a;box-shadow:0 0 10px #ff9c3a;pointer-events:none}
+#zoomrail .zc{position:absolute;right:24px;transform:translateY(-50%);pointer-events:auto;background:rgba(10,18,34,.85);color:var(--txt);border:1px solid #33507d;border-radius:12px;padding:3px 9px;font:700 11px var(--font);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+#zoomrail .zc:hover{background:rgba(30,50,90,.95);border-color:var(--cyan)}
+#zoomlab{position:absolute;right:0;bottom:-26px;font:700 10px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);white-space:nowrap;text-shadow:0 0 6px #000}
+body.panelopen:not(.phone) #zoomrail{right:430px}
+#labels.far .plate,#labels.far .bubble,#labels.far .deptlabel,#labels.far .captain{visibility:hidden!important}
+body.phone #zoomrail{right:6px;top:calc(var(--hud-top) + 70px);bottom:calc(var(--nav-h) + 74px);width:84px}
+body.phone:not(.bridgeview) #zoomrail,body.phone.panelopen #zoomrail{display:none}
+/* ================= phone / Android (body.phone) ================= */
+body.phone{--nav-h:62px}
+body.phone #stardate,body.phone #asof,body.phone .spacer{display:none}
+body.phone #topbar{padding:6px 8px;gap:6px;flex-wrap:nowrap;align-items:center}
+body.phone .lc-pill{font-size:11px;padding:6px 10px;letter-spacing:.08em}
+body.phone #gearBtn{margin-left:auto}
+body.phone .lc-block:not(#cond){display:none}
+body.phone #cond{min-width:0;font-size:9px;padding:4px 10px;white-space:nowrap}
+body.phone #cond b{font-size:12px}
+body.phone #crewBtn,body.phone #rtabs,body.phone #rfoot{display:none}
+body.phone #controls{display:none}
+body.phone.bridgeview #controls{display:flex;flex-direction:row;right:8px;left:8px;bottom:calc(var(--nav-h) + 8px);justify-content:center;max-width:none}
+body.phone #controls button{min-width:0;min-height:40px;padding:8px 10px;font-size:10px}
+body.phone #roster{left:0;right:0;width:auto;top:var(--hud-top);bottom:var(--nav-h);max-height:none;border-radius:0;border-left:0;border-right:0;transform:none}
+body.phone #roster.hidden{transform:translateY(8%);opacity:0;pointer-events:none}
+body.phone #rsearchrow{padding:10px}
+body.phone #rsearch{min-height:44px;font-size:16px}
+body.phone .mini{min-height:40px;padding:9px 14px;font-size:12px;display:inline-flex;align-items:center}
+body.phone #groupBtn{min-height:44px}
+body.phone #rbody{padding:4px 10px 16px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+body.phone .ib{padding:12px;margin:10px 0}
+body.phone .ib .ibh{font-size:16px}
+body.phone .ib .ibt{font-size:14.5px;line-height:1.45}
+body.phone .ib-bar{align-items:center;margin:8px 0 12px}
+body.phone #inbox-dismissed summary{min-height:44px;font-size:13px;display:flex;align-items:center}
+body.phone .ib .lp,body.phone .note{font-size:12.5px}
+body.phone .crew{padding:12px 10px;font-size:16px;min-height:48px}
+body.phone .crew .st{font-size:11px}
+body.phone .crew .pinb{font-size:22px;min-width:40px;min-height:40px}
+body.phone #rbody h4{font-size:12px;padding:6px 10px}
+body.phone #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:86vh;border-radius:16px 16px 0 0;transform:translateY(110%);touch-action:pan-y;-webkit-overflow-scrolling:touch;z-index:9}
+body.phone.bridgeview #panel{max-height:62vh}
+body.phone #panel.open{transform:none}
+body.phone #panel{background:#07101f}
+body.phone #panel .chat-actions{background:#07101f}
+body.phone #panel .x,body.phone #panel .pinbtn{min-width:44px;height:44px}
+body.phone #panel .chat-btn{padding:15px 14px;font-size:14px}
+body.phone #panel .row-btns{flex-direction:column}
+body.phone #panel .pick{padding:9px 12px;font-size:13px}
+body.phone #panel .handoff{min-height:96px;font-size:14px}
+body.phone .plate{font-size:11px;padding:4px 9px}
+#phonebar{display:none}
+.combo-tag{display:inline-block;margin-left:6px;background:#000;color:var(--edge);border-radius:8px;padding:1px 6px;font-size:.8em;letter-spacing:.08em;vertical-align:1px}
+#rtabs button{font-size:9px;letter-spacing:.04em}
+.kn-h{font:700 11px var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin:12px 2px 4px}
+.kn-box{border:1px solid #23375a;border-radius:6px;padding:7px 9px;margin:6px 0;background:rgba(10,18,34,.55);font-size:12px;line-height:1.4;color:#cfe0ff}
+.kn-box .k{font:700 10.5px var(--font);letter-spacing:.06em;color:var(--dim);text-transform:uppercase}
+.kn-box code,.kn-mono{font:10.5px ui-monospace,Consolas,monospace;color:#9fb4d8;word-break:break-all}
+.kn-chip{display:inline-block;font:700 9.5px var(--font);letter-spacing:.08em;text-transform:uppercase;border-radius:8px;padding:1px 6px;border:1px solid currentColor;margin-left:4px}
+.kn-chip.ok{color:var(--active)}.kn-chip.no{color:var(--idle)}
+.kn-q{display:flex;gap:6px;margin:6px 0}
+.kn-q input{flex:1;min-width:0;background:#07101c;color:var(--txt);border:1px solid #2b4370;border-radius:6px;padding:7px 9px;font:13px var(--font);user-select:text}
+.kn-q input:focus{outline:0;border-color:var(--cyan)}
+.kn-box mark{background:rgba(255,182,39,.35);color:#fff;border-radius:2px}
+.kn-row{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 2px;border-bottom:1px solid #1a2a46}
+.kn-row .nm{flex:1;min-width:0;color:#e2ecff;line-height:1.3}
+.kn-row .kn-chip{white-space:nowrap;margin-left:0}
+details.kn-d{margin:6px 0}
+details.kn-d summary{cursor:pointer;font:700 11px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);padding:6px 2px}
+body.phone .kn-q input{min-height:44px;font-size:16px}
+body.phone .kn-box{font-size:13.5px}
+body.phone .kn-row{font-size:14px;padding:9px 2px}
+body.phone details.kn-d summary{min-height:40px;display:flex;align-items:center;font-size:12.5px}
+body.phone #phonebar button{font-size:9px;letter-spacing:.02em}
+body.phone #phonebar{display:flex;position:fixed;left:0;right:0;bottom:0;height:var(--nav-h);z-index:8;background:#050b18;border-top:1px solid #2a3b5c;padding-bottom:env(safe-area-inset-bottom)}
+#phonebar button{flex:1;background:none;border:0;color:var(--dim);font:700 10px var(--font);letter-spacing:.06em;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;min-width:0}
+#phonebar button .ic{font-size:19px;line-height:1}
+#phonebar button.on{color:var(--edge);box-shadow:inset 0 3px 0 var(--edge)}
+#phonebar .n{background:var(--waiting);color:#000;border-radius:9px;padding:0 6px;font-size:10px;margin-left:3px}
+#phonebar .n.red{background:var(--blocked);color:#fff}
+body.phone #err{bottom:calc(var(--nav-h) + 8px)}
+#gearBtn{pointer-events:auto;background:rgba(10,18,34,.85);color:var(--txt);border:1px solid #33507d;border-radius:4px 16px 16px 4px;padding:6px 12px;font:700 11px var(--font);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+#gearBtn:hover{background:rgba(30,50,90,.9)}
+.snapnote{border:1px solid #2b4370;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:12.5px;color:var(--dim);cursor:pointer}
+.snapnote.old{border-color:var(--waiting);color:var(--waiting)}
+#settings{position:fixed;inset:0;z-index:26;display:flex;align-items:center;justify-content:center;background:rgba(2,4,10,.78)}
+#settings[hidden]{display:none}
+#settings .card{background:#07101f;border:1px solid #2b4370;border-radius:12px;padding:16px 18px;max-width:520px;width:calc(100% - 24px);max-height:90vh;overflow:auto;box-shadow:0 0 40px rgba(89,216,255,.2);touch-action:pan-y;user-select:text}
+#settings h3{margin:0 0 8px;letter-spacing:.14em;text-transform:uppercase;font-size:14px;color:var(--cyan)}
+#settings .lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin:12px 0 4px}
+#settings p{font-size:13px;line-height:1.5;margin:4px 0;color:#cfe0ff}
+#settings input[type=url],#settings input[type=text]{width:100%;background:#07101c;color:var(--txt);border:1px solid #2b4370;border-radius:6px;padding:10px;font:14px var(--font);box-sizing:border-box;user-select:text}
+#settings .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#settings .row .mini{min-height:42px}
+#settings .msg{font-size:12.5px;margin-top:8px;min-height:1em;color:var(--active)}
+#settings .msg.bad{color:var(--waiting)}
+
+@media (max-width:760px){
+  #topbar{padding:6px;gap:5px;flex-wrap:wrap}
+  .lc-pill{font-size:11px;padding:5px 10px}
+  .lc-block{font-size:9px;padding:3px 6px}.lc-block b{font-size:11px}
+  #stardate,#asof{display:none}
+  #cond{min-width:0}
+  #crewBtn{top:auto;bottom:12px;left:8px;min-width:0}
+  #roster{left:8px;right:8px;width:auto;top:auto;bottom:56px;max-height:45vh}
+  #controls{right:8px;bottom:12px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
+  #controls button{min-width:0;padding:8px 10px;font-size:10px}
+  #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:14px 14px 0 0;transform:translateY(110%)}
+  #panel.open{transform:none}
+  .plate{font-size:10px;padding:2px 7px 2px 6px}
+  .bubble{max-width:150px;font-size:10px}
+  #ticker{height:38px;background:linear-gradient(90deg,#ff9c3a 0 70px,rgba(5,10,20,.92) 70px)}
+  #ticker .tag{width:70px;font-size:10px}
+}
+@media (max-height:700px){
+  #ticker{height:34px}
+  #ticker .tag{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div id="loading"><div class="ring"></div><div>Initializing bridge systems</div></div>
+<div id="scene"></div>
+<div id="labels"></div>
+<div id="redvig"></div>
+<div id="hud-top">
+  <div id="ticker"><div class="tag">LIVE FEED</div><div class="wrap"><div class="track" id="track"></div></div></div>
+  <div id="topbar">
+    <div class="lc-pill">U.S.S. Infinite Ops <span class="combo-tag" title="Separate test copy with the Local Orchestrator knowledge layer. The installed command center is unchanged.">Combined</span></div>
+    <div class="lc-block" id="stardate">Stardate<b id="sd">—</b></div>
+    <div class="lc-block">Ship time<b id="clock">—</b></div>
+    <div class="lc-block" id="asof">Status as of<b id="asofv">—</b></div>
+    <div class="spacer"></div>
+    <button type="button" id="gearBtn" title="Data source and refresh">Data</button>
+    <div class="lc-block" id="cond">Condition<b id="condv">—</b></div>
+  </div>
+</div>
+<button id="crewBtn">☰ Crew roster</button>
+<div id="roster" class="hidden">
+  <div id="rtabs"></div>
+  <div id="rsearchrow"><input id="rsearch" type="search" placeholder="Search bots, asks…  ( / )" autocomplete="off" spellcheck="false"><button id="groupBtn" class="mini" type="button"></button></div>
+  <div id="rbody"></div>
+  <div id="rfoot">Press <b>?</b> for keyboard shortcuts</div>
+</div>
+<div id="phonebar" aria-label="Views"></div>
+<div id="settings" hidden><div class="card">
+  <h3>Data &amp; refresh</h3>
+  <div class="lbl">Showing</div><p id="setSource"></p>
+  <div class="lbl">Keep it current</div>
+  <p>This app shows a snapshot of your bot roster. It cannot read the box on its own, so it is only as fresh as the last snapshot you gave it. Three ways to update it:</p>
+  <p><b>1. Data URL.</b> If you host <code>status.json</code> at a private https address, paste it below. The app fetches it every time it opens and keeps the last copy for offline use.</p>
+  <p><b>2. Import a file.</b> Download <code>status.json</code> (for example from Drive or email) and import it here.</p>
+  <p><b>3. New app build.</b> Re-run the Android build on the box and reinstall the APK; it bundles the newest snapshot.</p>
+  <div class="lbl">Data URL (https only, no passwords or tokens in it)</div>
+  <input type="url" id="setUrl" placeholder="https://example.com/status.json" autocomplete="off" spellcheck="false">
+  <div class="row"><button type="button" class="mini" id="setSave">Save &amp; refresh</button><button type="button" class="mini" id="setClear">Clear URL &amp; cached copy</button></div>
+  <div class="lbl">Import</div>
+  <div class="row"><button type="button" class="mini" id="setImport">Import status.json…</button><input type="file" id="setFile" accept=".json,.js,application/json,text/javascript" hidden></div>
+  <div class="msg" id="setMsg"></div>
+  <div class="row"><button type="button" class="mini" id="setClose">Close</button></div>
+</div></div>
+<div id="help" hidden><div class="card"><h3>Keyboard shortcuts</h3><table>
+<tr><td><kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Search bots and asks</td></tr>
+<tr><td><kbd>J</kbd> / <kbd>K</kbd> or <kbd>↓</kbd> / <kbd>↑</kbd></td><td>Next / previous station in the open list</td></tr>
+<tr><td><kbd>W</kbd> / <kbd>Shift</kbd>+<kbd>W</kbd></td><td>Next / previous bot waiting on you (oldest first)</td></tr>
+<tr><td><kbd>Enter</kbd> or <kbd>O</kbd></td><td>Open the selected bot's chat in Grok Bot</td></tr>
+<tr><td><kbd>C</kbd></td><td>Copy the loop-in note for the selected bot</td></tr>
+<tr><td><kbd>P</kbd></td><td>Pin / unpin the selected bot</td></tr>
+<tr><td><kbd>G</kbd></td><td>Group stations by department / business</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Inbox · Crew · Routines · Changes · Knowledge</td></tr>
+<tr><td>Scroll / pinch · <kbd>+</kbd> <kbd>−</kbd></td><td>Zoom: cabin → bridge → hull → whole ship → Earth orbit (and back)</td></tr>
+<tr><td><kbd>V</kbd></td><td>Switch the front window: Earth / space view ↔ warp viewscreen</td></tr>
+<tr><td><kbd>R</kbd> / <kbd>Esc</kbd></td><td>Reset view / clear search</td></tr>
+<tr><td><kbd>?</kbd></td><td>Show or hide this help</td></tr>
+</table></div></div>
+<div id="zoomrail" aria-label="Zoom: cabin, bridge, hull, ship, orbit"><div class="zt"></div><div class="zth"></div><div id="zoomlab"></div></div>
+<div id="controls">
+  <button id="resetBtn">⟲ Reset view</button>
+  <button id="bubbleBtn">💬 Bubbles</button>
+  <button id="driftBtn">◎ Drift</button>
+  <button id="glowBtn">✦ Glow</button>
+  <button id="warpBtn" title="Switch the front window between the Earth / space view and the warp viewscreen (V)">🌀 Warp: off</button>
+</div>
+<div id="panel"></div>
+<div id="err"></div>
+
+<script type="application/json" id="status-data">
+{
+ "generatedAt": "2026-12-06T12:00:00-05:00",
+ "captain": {
+  "name": "Derek Dean",
+  "title": "Captain"
+ },
+ "departments": [
+  {
+   "id": "command",
+   "name": "Command / Ops",
+   "color": "#ff9c3a"
+  },
+  {
+   "id": "engineering",
+   "name": "Engineering",
+   "color": "#ffcc33"
+  },
+  {
+   "id": "science",
+   "name": "Science / Research",
+   "color": "#4fc3ff"
+  },
+  {
+   "id": "comms",
+   "name": "Communications / Marketing",
+   "color": "#c38cff"
+  },
+  {
+   "id": "tactical",
+   "name": "Tactical / Finance",
+   "color": "#ff6b8b"
+  },
+  {
+   "id": "personnel",
+   "name": "Personnel",
+   "color": "#9fb4ff"
+  }
+ ],
+ "source": {
+  "agentsDir": "/path/to/agents",
+  "note": "Sample snapshot for local demo. Roster membership in production comes from agent profile files. A file:// page cannot call the box; recopy status.json/status.js or host the page to refresh."
+ },
+ "bots": [
+  {
+   "id": "grokbot",
+   "name": "Grok Bot",
+   "dept": "command",
+   "role": "Primary assistant: takes Derek's requests and routes them to the right bot",
+   "status": "waiting",
+   "work": "Building this command center; FurBaby customizer fix and Blotato setup are queued and on hold.",
+   "waitingOn": "Your or Claude's review of the FurBaby customizer fix; your Blotato sign-in; your OK to post the Telegram intro.",
+   "lastUpdated": "2026-11-23T01:55:00-05:00",
+   "verified": true,
+   "source": "Last known: Grok Bot's own records",
+   "agentId": "e4b6c5a6-6c08-57c5-aa68-d8351cf26bcd",
+   "business": "command",
+   "businessName": "Command & Ops",
+   "pinned": true,
+   "ageDays": 9.7,
+   "stale": true,
+   "freshness": "Last known, 10 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 9.7,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "mark",
+    "overseer"
+   ],
+   "loopInNote": "Loop in @Mark and @Overseer on this open item — Grok Bot is waiting on me for: \"Your or Claude's review of the FurBaby customizer fix; your Blotato sign-in; your OK to post the Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "overseer",
+   "name": "Overseer",
+   "dept": "command",
+   "role": "CEO bot: sets priorities and coordinates the other bots",
+   "status": "waiting",
+   "work": "Leading the Etsy Google Sheets wedding planner launch.",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Overseer chat, Nov 18",
+   "agentId": "21819aee-d6ed-5063-babf-56d441b602d7",
+   "business": "command",
+   "businessName": "Command & Ops",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "seraphina",
+    "grokbot"
+   ],
+   "loopInNote": "Loop in @Seraphina Vera and @Grok Bot on this open item — Overseer is waiting on me for: \"Your OK to post its Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "seraphina",
+   "name": "Seraphina Vera",
+   "dept": "command",
+   "role": "Chief of staff: coordinates across bots and protects Derek's time",
+   "status": "waiting",
+   "work": "Helping launch the Etsy wedding planner and keeping the Orbital Command ops app on track.",
+   "waitingOn": "Your OK to post her Telegram intro.",
+   "lastUpdated": "2026-11-18T18:27:00-05:00",
+   "verified": true,
+   "source": "Last known: Seraphina Vera chat, Nov 18",
+   "station": "First Officer",
+   "agentId": "5d13aade-b166-5302-b3e0-f0524d0d70c0",
+   "business": "command",
+   "businessName": "Command & Ops",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "overseer",
+    "grokbot"
+   ],
+   "loopInNote": "Loop in @Overseer and @Grok Bot on this open item — Seraphina Vera is waiting on me for: \"Your OK to post her Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "bridgekeeper",
+   "name": "Bridge Keeper",
+   "dept": "command",
+   "role": "Keeps Derek Dean's Infinite Ops Command Center current (timezone America/New_York; report times in ET).",
+   "status": "unknown",
+   "work": null,
+   "waitingOn": null,
+   "lastUpdated": null,
+   "verified": false,
+   "source": "Roster from box agent profiles; status not yet reported.",
+   "agentId": "9351be73-76c4-5a15-a45e-85eab9dcb89e",
+   "business": "command",
+   "businessName": "Command & Ops",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Never reported",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "mogul",
+   "name": "Mogul",
+   "dept": "engineering",
+   "role": "Niche directory site builder (StairliftTechs)",
+   "status": "waiting",
+   "work": "Finished the StairliftTechs lead-test plan; advises no ad spend until a local dealer signs an exclusive lead deal. Weekday 8 AM ET brief.",
+   "waitingOn": "Your call on spend, a Google Ads account and any dealer deal or outreach.",
+   "lastUpdated": "2026-11-20T17:51:00-05:00",
+   "verified": true,
+   "source": "Last known: Mogul chat, Nov 20",
+   "agentId": "fee5a18e-06ea-5d8e-931a-d6512406fcef",
+   "business": "directories",
+   "businessName": "Directories",
+   "pinned": true,
+   "ageDays": 12.0,
+   "stale": true,
+   "freshness": "Last known, 12 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 12.0,
+   "askCluster": null,
+   "loopIn": [
+    "ranker",
+    "sales"
+   ],
+   "loopInNote": "Loop in @Ranker and @Sales on this open item — Mogul is waiting on me for: \"Your call on spend, a Google Ads account and any dealer deal or outreach.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "printly",
+   "name": "Printly",
+   "dept": "engineering",
+   "role": "Printful print-on-demand artwork and listings",
+   "status": "idle",
+   "work": "Cheer Mom tee line is on hold; keeps a reusable transparency checklist for t-shirt art.",
+   "waitingOn": "Your OK to post its Telegram intro. Printful access was not connected as of Oct 13.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Printly chat, Nov 18",
+   "agentId": "977762b7-8243-52f1-8ac9-89ebc9e1ab59",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "guider",
+    "grokbot"
+   ],
+   "loopInNote": "Loop in @Guider and @Grok Bot on this open item — Printly is waiting on me for: \"Your OK to post its Telegram intro. Printful access was not connected as of Oct 13.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "ranker",
+   "name": "Ranker",
+   "dept": "engineering",
+   "role": "SEO planner and auditor",
+   "status": "idle",
+   "work": "Delivered the 90-day SEO plan for the stairlift repair-finder to Mogul.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:35:00-05:00",
+   "verified": true,
+   "source": "Last known: Ranker chat, Nov 18",
+   "agentId": "0c0e320c-0d4f-5f42-bfeb-304effabdb2d",
+   "business": "directories",
+   "businessName": "Directories",
+   "pinned": false,
+   "ageDays": 13.8,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "designer",
+   "name": "FurBaby Designer",
+   "dept": "engineering",
+   "role": "Design bot for FurBaby Designs (inactive until Derek activates)",
+   "status": "inactive",
+   "work": "Inactive / on hold until Derek explicitly activates this bot.",
+   "waitingOn": "Explicit activation in this bot's own chat.",
+   "lastUpdated": null,
+   "verified": true,
+   "source": "Bot profile on the box (marked INACTIVE / ON HOLD)",
+   "agentId": "79b2b78e-10a3-58e6-bc59-f0258023705b",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Inactive per profile; no status reports expected",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "reese",
+   "name": "Reese",
+   "dept": "science",
+   "role": "Research bot: sourced answers to any question",
+   "status": "active",
+   "work": "Runs a weekly Tampa Cybercab/Robotaxi watch (plus Texas commercial news), Mondays about 8 AM ET; first run Nov 23.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-19T15:55:00-05:00",
+   "verified": true,
+   "source": "Last known: Reese chat, Nov 19",
+   "agentId": "2fbd0c24-2848-5295-ad13-5257dbc423c6",
+   "business": "growth",
+   "businessName": "Growth & Research",
+   "pinned": false,
+   "ageDays": 13.1,
+   "stale": true,
+   "freshness": "Last known, 13 d ago",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "reddi",
+   "name": "Reddi",
+   "dept": "science",
+   "role": "Reddit research assistant",
+   "status": "idle",
+   "work": "Last mapped photo-upload problems and fixes for FurBaby Designs (Oct 30).",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Reddi chat, Nov 18",
+   "agentId": "2602f1ff-fffa-5f20-aee8-441921d4d06b",
+   "business": "growth",
+   "businessName": "Growth & Research",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "reese",
+    "grokbot"
+   ],
+   "loopInNote": "Loop in @Reese and @Grok Bot on this open item — Reddi is waiting on me for: \"Your OK to post its Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "stormi",
+   "name": "Stormi",
+   "dept": "science",
+   "role": "Story writer (Nightward serial)",
+   "status": "idle",
+   "work": "Writes the Nightward bedtime serial; updated the wedding planner FAQ with the upgrade policy.",
+   "waitingOn": "Your OK to post her Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Stormi chat, Nov 18",
+   "agentId": "93923226-b813-53c3-aa35-6773cab719dd",
+   "business": "growth",
+   "businessName": "Growth & Research",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "overseer",
+    "seraphina"
+   ],
+   "loopInNote": "Loop in @Overseer and @Seraphina Vera on this open item — Stormi is waiting on me for: \"Your OK to post her Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "guider",
+   "name": "Guider",
+   "dept": "science",
+   "role": "Writes instructional PDF guides to sell",
+   "status": "waiting",
+   "work": "FurBaby Care Guide and printables pack are done; training and DIY pet crafts guides are next.",
+   "waitingOn": "Canva cover artwork; your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Guider chat, Oct 29 and Nov 18",
+   "agentId": "f064552b-f8f7-5148-a772-2b4ca44fdfbb",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "higgy",
+    "mark"
+   ],
+   "loopInNote": "Loop in @Higgy and @Mark on this open item — Guider is waiting on me for: \"Canva cover artwork; your OK to post its Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "mark",
+   "name": "Mark",
+   "dept": "comms",
+   "role": "Social media marketer and creative director for FurBaby Designs",
+   "status": "active",
+   "work": "Writing brand-host videos and captions; Blotato is connected to Instagram, TikTok, X and Facebook. YouTube linking is next.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Mark chat, Nov 18",
+   "agentId": "f859e81a-1a3a-5c21-be35-6e16b269c484",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": 13.8,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [
+    "higgy",
+    "newsletterer"
+   ],
+   "loopInNote": null
+  },
+  {
+   "id": "newsletterer",
+   "name": "Newsletterer",
+   "dept": "comms",
+   "role": "Runs the FurBaby Designs customer newsletter",
+   "status": "waiting",
+   "work": "Setting up Shopify Email for FurBaby Designs; GroomerList and StairliftTechs email work is paused.",
+   "waitingOn": "Whether to remove the paused sign-ups line from its Telegram intro.",
+   "lastUpdated": "2026-11-18T23:35:00-05:00",
+   "verified": true,
+   "source": "Last known: Newsletterer chat, Nov 18",
+   "agentId": "cecd602b-99fd-5ab4-9fdf-1f003316d4de",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": 13.8,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 13.8,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "mark",
+    "cfo"
+   ],
+   "loopInNote": "Loop in @Mark and @FurBaby CFO on this open item — Newsletterer is waiting on me for: \"Whether to remove the paused sign-ups line from its Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "higgy",
+   "name": "Higgy",
+   "dept": "comms",
+   "role": "Higgsfield image and video creator",
+   "status": "active",
+   "work": "Preparing FurBaby Designs ad and social clips.",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: Higgy chat, Nov 18",
+   "agentId": "af54a9fe-0d24-55d0-b396-72c67ddf990d",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": "telegram-intro",
+   "loopIn": [
+    "mark"
+   ],
+   "loopInNote": "Loop in @Mark on this open item — Higgy is waiting on me for: \"Your OK to post its Telegram intro.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "sales",
+   "name": "Sales",
+   "dept": "comms",
+   "role": "Traffic and sales growth lead for FurBaby Designs, GroomerList, and StairliftTechs",
+   "status": "unknown",
+   "work": null,
+   "waitingOn": null,
+   "lastUpdated": null,
+   "verified": false,
+   "source": "Roster from box agent profiles; status not yet reported.",
+   "agentId": "6aca1db6-f0ef-5013-9fb2-681d1c82e39d",
+   "business": "growth",
+   "businessName": "Growth & Research",
+   "pinned": true,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Never reported",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "kaltor",
+   "name": "Kaltor",
+   "dept": "tactical",
+   "role": "Trader bot (paper trading only)",
+   "status": "active",
+   "work": "Running a paper-only swing strategy on Alpaca; Friday had 1 new fill and 2 stops hit. No live money.",
+   "waitingOn": "Live trading stays off until you fund an account and approve.",
+   "lastUpdated": "2026-11-20T15:51:00-05:00",
+   "verified": true,
+   "source": "Last known: Kaltor chat, Nov 20",
+   "agentId": "7375f130-a5b3-586c-8702-fae0966f62ba",
+   "business": "trading",
+   "businessName": "Trading & Markets",
+   "pinned": false,
+   "ageDays": 12.1,
+   "stale": true,
+   "freshness": "Last known, 12 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 12.1,
+   "askCluster": null,
+   "loopIn": [
+    "stockwatch",
+    "grokbot"
+   ],
+   "loopInNote": "Loop in @Stock Watch and @Grok Bot on this open item — Kaltor is waiting on me for: \"Live trading stays off until you fund an account and approve.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "stockwatch",
+   "name": "Stock Watch",
+   "dept": "tactical",
+   "role": "Watches Derek's long-term tickers (report only, no trading)",
+   "status": "active",
+   "work": "Weekly report: all 12 watchlist names fell last week, each more than the S&P 500.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-22T18:13:00-05:00",
+   "verified": true,
+   "source": "Last known: Stock Watch chat, Nov 22",
+   "agentId": "bac1bdb0-daf7-5032-96ec-d4a86f7cb564",
+   "business": "trading",
+   "businessName": "Trading & Markets",
+   "pinned": false,
+   "ageDays": 10.0,
+   "stale": true,
+   "freshness": "Last known, 10 d ago",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "cfo",
+   "name": "FurBaby CFO",
+   "dept": "tactical",
+   "role": "Read-only finance tracker for FurBaby Designs",
+   "status": "waiting",
+   "work": "Runs weekday 6 PM and Monday reviews; Shopify only so far. The Nov 17 order was a test, so no real orders yet.",
+   "waitingOn": "A Meta ads data source so it can add ad spend and ROAS.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Last known: FurBaby CFO chat, Nov 17-18",
+   "agentId": "af13792c-ebe3-554e-a30c-6e72cd2fe0b3",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": true,
+   "ageDays": 14.0,
+   "stale": true,
+   "freshness": "Last known, 14 d ago",
+   "needsYou": true,
+   "waitingAgeDays": 14.0,
+   "askCluster": null,
+   "loopIn": [
+    "mark",
+    "newsletterer"
+   ],
+   "loopInNote": "Loop in @Mark and @Newsletterer on this open item — FurBaby CFO is waiting on me for: \"A Meta ads data source so it can add ad spend and ROAS.\" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve."
+  },
+  {
+   "id": "sportty",
+   "name": "Sportty",
+   "dept": "tactical",
+   "role": "NBA paper-betting picks vs. Kalshi prices",
+   "status": "active",
+   "work": "Paper bet placed: Nuggets over Bulls (Nov 22). Log: 1 open bet, $0 net.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-22T17:59:00-05:00",
+   "verified": true,
+   "source": "Last known: Sportty chat, Nov 22",
+   "agentId": "4cbeea93-3c33-59b9-a7c3-6ee374441cd6",
+   "business": "trading",
+   "businessName": "Trading & Markets",
+   "pinned": false,
+   "ageDays": 10.0,
+   "stale": true,
+   "freshness": "Last known, 10 d ago",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "support",
+   "name": "FurBaby Support",
+   "dept": "personnel",
+   "role": "Customer service assistant for FurBaby Designs (inactive until Derek activates)",
+   "status": "inactive",
+   "work": "Inactive / on hold until Derek explicitly activates this bot.",
+   "waitingOn": "Explicit activation in this bot's own chat.",
+   "lastUpdated": null,
+   "verified": true,
+   "source": "Bot profile on the box (marked INACTIVE / ON HOLD)",
+   "agentId": "1ab02763-9dc9-5627-a1ba-b75ebdeb1d8f",
+   "business": "furbaby",
+   "businessName": "FurBaby Designs",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Inactive per profile; no status reports expected",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "adsexpert",
+   "name": "Ads Expert",
+   "dept": "personnel",
+   "role": "Paid-ads strategist for Derek Dean (timezone America/New_York; report all times in ET).",
+   "status": "unknown",
+   "work": null,
+   "waitingOn": null,
+   "lastUpdated": null,
+   "verified": false,
+   "source": "Roster from box agent profiles; status not yet reported.",
+   "agentId": "66df24ac-4011-59d5-9c14-283970ddcdc5",
+   "business": "other",
+   "businessName": "Other / unsorted",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Never reported",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "brandpartnerships",
+   "name": "Brand Partnerships",
+   "dept": "personnel",
+   "role": "Brand partnership and collaboration lead for Derek Dean (timezone America/New_York; report all times in ET).",
+   "status": "unknown",
+   "work": null,
+   "waitingOn": null,
+   "lastUpdated": null,
+   "verified": false,
+   "source": "Roster from box agent profiles; status not yet reported.",
+   "agentId": "d239b54e-114f-5a89-a0ad-3d63b72e865b",
+   "business": "other",
+   "businessName": "Other / unsorted",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Never reported",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  },
+  {
+   "id": "aivideocreator",
+   "name": "AI Video Creator",
+   "dept": "personnel",
+   "role": "Creates realistic AI UGC-style videos via Higgsfield for FurBaby Designs, GroomerList, and StairliftTechs.",
+   "status": "unknown",
+   "work": null,
+   "waitingOn": null,
+   "lastUpdated": null,
+   "verified": false,
+   "source": "Roster from box agent profiles; status not yet reported.",
+   "agentId": "14ad6c8d-cfc6-5d93-8b7c-b9a178931522",
+   "business": "other",
+   "businessName": "Other / unsorted",
+   "pinned": false,
+   "ageDays": null,
+   "stale": false,
+   "freshness": "Never reported",
+   "needsYou": false,
+   "waitingAgeDays": null,
+   "askCluster": null,
+   "loopIn": [],
+   "loopInNote": null
+  }
+ ],
+ "inbox": [
+  "cfo",
+  "guider",
+  "higgy",
+  "overseer",
+  "printly",
+  "reddi",
+  "seraphina",
+  "stormi",
+  "newsletterer",
+  "kaltor",
+  "mogul",
+  "grokbot"
+ ],
+ "askClusters": [
+  {
+   "id": "telegram-intro",
+   "label": "OK to post a Telegram intro",
+   "botIds": [
+    "guider",
+    "higgy",
+    "overseer",
+    "printly",
+    "reddi",
+    "seraphina",
+    "stormi",
+    "newsletterer",
+    "grokbot"
+   ],
+   "bots": [
+    "Guider",
+    "Higgy",
+    "Overseer",
+    "Printly",
+    "Reddi",
+    "Seraphina Vera",
+    "Stormi",
+    "Newsletterer",
+    "Grok Bot"
+   ]
+  }
+ ],
+ "businesses": [
+  {
+   "id": "command",
+   "name": "Command & Ops",
+   "color": "#ff9c3a"
+  },
+  {
+   "id": "furbaby",
+   "name": "FurBaby Designs",
+   "color": "#c38cff"
+  },
+  {
+   "id": "directories",
+   "name": "Directories",
+   "color": "#ffcc33"
+  },
+  {
+   "id": "growth",
+   "name": "Growth & Research",
+   "color": "#4fc3ff"
+  },
+  {
+   "id": "trading",
+   "name": "Trading & Markets",
+   "color": "#ff6b8b"
+  },
+  {
+   "id": "other",
+   "name": "Other / unsorted",
+   "color": "#9fb4ff"
+  }
+ ],
+ "brands": [
+  {
+   "id": "furbaby-designs",
+   "name": "FurBaby Designs",
+   "status": "active"
+  },
+  {
+   "id": "groomerlist",
+   "name": "GroomerList",
+   "status": "active"
+  },
+  {
+   "id": "stairlifttechs",
+   "name": "StairliftTechs",
+   "status": "active"
+  }
+ ],
+ "pins": [
+  "grokbot",
+  "mogul",
+  "cfo",
+  "sales"
+ ],
+ "staleAfterDays": 7.0,
+ "routines": [
+  {
+   "botId": "cfo",
+   "bot": "FurBaby CFO",
+   "name": "Finance reviews",
+   "schedule": "Weekdays 6 PM ET plus a Monday review",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: FurBaby CFO's last-known status text (Nov 17-18 chat)"
+  },
+  {
+   "botId": "kaltor",
+   "bot": "Kaltor",
+   "name": "Chart-setup paper trader",
+   "schedule": "Weekdays ~9:40 AM ET",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+  },
+  {
+   "botId": "kaltor",
+   "bot": "Kaltor",
+   "name": "ORB shadow scanner keep-alive",
+   "schedule": "Weekdays ~9:20 AM ET, once daily since Dec 6",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+  },
+  {
+   "botId": "kaltor",
+   "bot": "Kaltor",
+   "name": "Paper end-of-day recap",
+   "schedule": "Weekdays ~4:30 PM ET",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+  },
+  {
+   "botId": "kaltor",
+   "bot": "Kaltor",
+   "name": "Watchlist pattern scanner",
+   "schedule": "Weekdays 3:20 PM ET",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+  },
+  {
+   "botId": "mogul",
+   "bot": "Mogul",
+   "name": "Weekday brief",
+   "schedule": "Weekdays 8 AM ET",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Mogul's last-known status text (Nov 20 chat)"
+  },
+  {
+   "botId": "reese",
+   "bot": "Reese",
+   "name": "Tampa Cybercab/Robotaxi watch",
+   "schedule": "Mondays about 8 AM ET (first run Nov 23)",
+   "cron": null,
+   "enabled": null,
+   "lastRun": null,
+   "lastRunLabel": "unknown (not readable from the box)",
+   "ageDays": null,
+   "runsLogged": null,
+   "okRuns": null,
+   "health": "unverified",
+   "verified": false,
+   "source": "Reported by the bot: Reese's last-known status text (Nov 19 chat)"
+  }
+ ],
+ "routinesNoData": [
+  "Grok Bot",
+  "Overseer",
+  "Seraphina Vera",
+  "Bridge Keeper",
+  "Printly",
+  "Ranker",
+  "Reddi",
+  "Stormi",
+  "Guider",
+  "Mark",
+  "Newsletterer",
+  "Higgy",
+  "Sales",
+  "Stock Watch",
+  "Sportty",
+  "Ads Expert",
+  "Brand Partnerships",
+  "AI Video Creator"
+ ],
+ "routinesNote": "Only routines saved as files on the box have a real last-run time. Other bots' routines can't be read from here, so they show as unknown, not as none.",
+ "changelog": {
+  "available": true,
+  "since": "2026-12-01T18:32:34-05:00",
+  "sinceLabel": "Dec 1, 2026, 6:32 PM ET",
+  "hoursBack": 23.9,
+  "baselineFile": "sample-baseline.json",
+  "note": null,
+  "counts": {
+   "added": 1,
+   "removed": 1,
+   "status": 0,
+   "ask-new": 0,
+   "ask-cleared": 0,
+   "report": 0,
+   "work": 0,
+   "routine": 4
+  },
+  "items": [
+   {
+    "kind": "added",
+    "botId": "aivideocreator",
+    "bot": "AI Video Creator",
+    "text": "AI Video Creator joined the roster (unknown)."
+   },
+   {
+    "kind": "removed",
+    "botId": "ugc",
+    "bot": "UGC Creator",
+    "text": "UGC Creator is no longer on the roster."
+   },
+   {
+    "kind": "routine",
+    "botId": "kaltor",
+    "bot": "Kaltor",
+    "text": "New routine listed for Kaltor: Chart-setup paper trader (Weekdays ~9:40 AM ET)."
+   },
+   {
+    "kind": "routine",
+    "botId": "kaltor",
+    "bot": "Kaltor",
+    "text": "New routine listed for Kaltor: ORB shadow scanner keep-alive (Weekdays ~9:20 AM ET, once daily since Dec 6)."
+   },
+   {
+    "kind": "routine",
+    "botId": "kaltor",
+    "bot": "Kaltor",
+    "text": "New routine listed for Kaltor: Paper end-of-day recap (Weekdays ~4:30 PM ET)."
+   },
+   {
+    "kind": "routine",
+    "botId": "kaltor",
+    "bot": "Kaltor",
+    "text": "New routine listed for Kaltor: Watchlist pattern scanner (Weekdays 3:20 PM ET)."
+   }
+  ]
+ },
+ "changelogWeekly": {
+  "available": true,
+  "since": "2026-11-27T09:18:42-05:00",
+  "sinceLabel": "Nov 27, 2026, 9:18 AM ET",
+  "hoursBack": 129.2,
+  "baselineFile": "sample-baseline.json",
+  "note": "Only snapshots from the last 129 h exist, so this compares against the oldest one stored.",
+  "counts": {
+   "added": 4,
+   "removed": 1,
+   "status": 0,
+   "ask-new": 0,
+   "ask-cleared": 0,
+   "report": 0,
+   "work": 0,
+   "routine": 0
+  },
+  "items": [
+   {
+    "kind": "added",
+    "botId": "bridgekeeper",
+    "bot": "Bridge Keeper",
+    "text": "Bridge Keeper joined the roster (unknown)."
+   },
+   {
+    "kind": "added",
+    "botId": "adsexpert",
+    "bot": "Ads Expert",
+    "text": "Ads Expert joined the roster (unknown)."
+   },
+   {
+    "kind": "added",
+    "botId": "brandpartnerships",
+    "bot": "Brand Partnerships",
+    "text": "Brand Partnerships joined the roster (unknown)."
+   },
+   {
+    "kind": "added",
+    "botId": "aivideocreator",
+    "bot": "AI Video Creator",
+    "text": "AI Video Creator joined the roster (unknown)."
+   },
+   {
+    "kind": "removed",
+    "botId": "ugc",
+    "bot": "UGC Creator",
+    "text": "UGC Creator is no longer on the roster."
+   }
+  ]
+ },
+ "summary": {
+  "bots": 24,
+  "byStatus": {
+   "waiting": 7,
+   "unknown": 5,
+   "idle": 4,
+   "inactive": 2,
+   "active": 6
+  },
+  "needsYou": 12,
+  "stale": 17,
+  "stalledRoutines": 0,
+  "oldestAsk": {
+   "bot": "FurBaby CFO",
+   "ageDays": 14.0
+  }
+ }
+}
+</script>
+<script src="status.js"></script>
+<script src="knowledge.js"></script>
+<script>
+/* Persist Chrome/Edge --app window size and position across reopen. */
+(function(){
+  const KEY = 'io-ccx-window-bounds';
+  const clamp = (n, lo, hi) => Math.min(Math.max(Number(n) || 0, lo), hi);
+  function restore(){
+    try {
+      if (new URLSearchParams(location.search).has('shot')) return;
+      const b = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!b || !b.w || !b.h || typeof window.resizeTo !== 'function') return;
+      const aw = screen.availWidth || screen.width || 1440;
+      const ah = screen.availHeight || screen.height || 900;
+      const al = Number.isFinite(screen.availLeft) ? screen.availLeft : 0;
+      const at = Number.isFinite(screen.availTop) ? screen.availTop : 0;
+      const w = clamp(b.w, 480, aw), h = clamp(b.h, 360, ah);
+      if (Math.abs((window.outerWidth || 0) - w) > 8 || Math.abs((window.outerHeight || 0) - h) > 8) {
+        window.resizeTo(w, h);
+      }
+      if (typeof window.moveTo === 'function' && Number.isFinite(b.x) && Number.isFinite(b.y)) {
+        const x = clamp(b.x, al, al + aw - 80);
+        const y = clamp(b.y, at, at + ah - 80);
+        if (Math.abs((window.screenX || 0) - x) > 8 || Math.abs((window.screenY || 0) - y) > 8) {
+          window.moveTo(x, y);
+        }
+      }
+    } catch (e) {}
+  }
+  function save(){
+    try {
+      if (!window.outerWidth || !window.outerHeight) return;
+      if (new URLSearchParams(location.search).has('shot')) return;
+      localStorage.setItem(KEY, JSON.stringify({
+        w: window.outerWidth, h: window.outerHeight,
+        x: window.screenX, y: window.screenY, t: Date.now()
+      }));
+    } catch (e) {}
+  }
+  let timer;
+  const saveSoon = () => { clearTimeout(timer); timer = setTimeout(save, 250); };
+  restore();
+  addEventListener('resize', saveSoon);
+  addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  setInterval(save, 5000);
+})();
+function syncHudOffset(){
+  const el = document.getElementById('hud-top');
+  if (!el) return;
+  document.documentElement.style.setProperty('--hud-top', el.offsetHeight + 'px');
+}
+syncHudOffset();
+addEventListener('resize', syncHudOffset);
+</script>
+
+<script src="three-bundle.js"></script>
+<script>(function(){var m=matchMedia('(pointer:coarse)').matches||innerWidth<760;document.write('<script src="earth-'+(m?'lo':'hi')+'.js"><\/script>');})();</script>
+<script>
+window.addEventListener('error',e=>{const el=document.getElementById('err');el.style.display='block';el.textContent='Bridge error: '+(e.message||e)+' (the 3D engine file three-bundle.js must sit next to index.html)';});
+setTimeout(()=>{if(!window.__bridgeReady){const el=document.getElementById('err');el.style.display='block';el.textContent='Still loading the 3D engine… if this stays, three-bundle.js is missing next to index.html.';}},12000);
+</script>
+<script type="module">
+const { THREE, OrbitControls, CSS2DRenderer, CSS2DObject, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = window.__T;
+
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const DATA_URL_KEY = 'io-ccx-data-url', DATA_CACHE_KEY = 'io-ccx-data-cache';
+const hasBots = d => d && Array.isArray(d.bots) && d.bots.length > 0;
+const genTime = d => { const t = d && d.generatedAt ? new Date(d.generatedAt).getTime() : 0; return isNaN(t) ? 0 : t; };
+function nativeFetch(url, ms) {   // Android app only: fetch in Java so the phone is not blocked by CORS
+  return new Promise(resolve => {
+    if (!(window.AndroidBridge && window.AndroidBridge.fetchAsync)) return resolve({ ok: false, error: 'not-android' });
+    const id = 'f' + Date.now() + Math.random().toString(36).slice(2, 7);
+    window.__ccFetch = window.__ccFetch || {};
+    const timer = setTimeout(() => { delete window.__ccFetch[id]; resolve({ ok: false, error: 'timeout' }); }, ms);
+    window.__ccFetch[id] = (ok, text) => { clearTimeout(timer); delete window.__ccFetch[id]; resolve({ ok, text, error: ok ? null : text }); };
+    window.AndroidBridge.fetchAsync(url, id);
+  });
+}
+window.__ccFetchDone = (id, ok, text) => { const f = window.__ccFetch && window.__ccFetch[id]; if (f) f(ok, text); };
+async function fetchRemote(url, ms = 6000) {
+  if (!/^https:\/\//i.test(url)) return { ok: false, error: 'The data URL must start with https://' };
+  let text = null, err = null;
+  const n = await nativeFetch(url, ms);
+  if (n.ok) text = n.text; else if (n.error !== 'not-android') err = n.error;
+  if (text === null && n.error === 'not-android') {
+    try { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); const r = await fetch(url, { cache: 'no-store', signal: c.signal }); clearTimeout(t); if (r.ok) text = await r.text(); else err = 'HTTP ' + r.status; } catch (e) { err = 'could not reach it (offline, or the host blocks cross-origin reads)'; }
+  }
+  if (text === null) return { ok: false, error: err || 'no response' };
+  try { text = text.trim().replace(/^window\.COMMAND_CENTER_STATUS\s*=\s*/, '').replace(/;\s*$/, ''); const d = JSON.parse(text); if (!hasBots(d)) return { ok: false, error: 'that file has no bots list' }; return { ok: true, data: d }; }
+  catch (e) { return { ok: false, error: 'that file is not valid status JSON' }; }
+}
+const DATA_INFO = { kind: 'bundled', note: '' };
+async function loadStatus() {
+  const bundled = await loadBundled();
+  let best = bundled; DATA_INFO.kind = 'bundled';
+  try { const c = JSON.parse(LS.get(DATA_CACHE_KEY) || 'null'); if (c && hasBots(c.data) && genTime(c.data) > genTime(best)) { best = c.data; DATA_INFO.kind = c.kind || 'cached'; DATA_INFO.fetchedAt = c.at; } } catch (e) {}
+  const url = LS.get(DATA_URL_KEY);
+  if (url) {
+    const r = await fetchRemote(url);
+    if (r.ok) {
+      LS.set(DATA_CACHE_KEY, JSON.stringify({ data: r.data, kind: 'remote', at: new Date().toISOString() }));
+      if (genTime(r.data) >= genTime(best)) { best = r.data; DATA_INFO.kind = 'remote'; DATA_INFO.fetchedAt = new Date().toISOString(); }
+      DATA_INFO.note = 'Refreshed from your data URL just now.';
+    } else DATA_INFO.note = 'Could not refresh from your data URL (' + r.error + '). Showing the newest data already on this device.';
+  }
+  return best;
+}
+async function loadBundled() {
+  if (location.protocol !== 'file:' && location.protocol !== 'about:') {
+    try {
+      const r = await fetch(new URL('status.json', location.href), { cache: 'no-store' });
+      if (r.ok) {
+        const data = await r.json();
+        if (data && Array.isArray(data.bots)) return data;
+      }
+    } catch (e) {}
+  }
+  if (window.COMMAND_CENTER_STATUS && Array.isArray(window.COMMAND_CENTER_STATUS.bots)) {
+    return window.COMMAND_CENTER_STATUS;
+  }
+  try {
+    return JSON.parse(document.getElementById('status-data').textContent || '{}');
+  } catch (e) {
+    return { bots: [], departments: [] };
+  }
+}
+const DATA = await loadStatus();
+const BOTS = DATA.bots || [];
+const qs0 = new URLSearchParams(location.search);
+const DEPT_TABLE = Object.fromEntries((DATA.departments || []).map(d => [d.id, d]));
+const BIZ_TABLE = Object.fromEntries((DATA.businesses || []).map(d => [d.id, d]));
+const BIZ_OK = Object.keys(BIZ_TABLE).length > 0 && BOTS.every(b => b.business);   // older status files have no business data
+const WANT = qs0.get('group') || (() => { try { return localStorage.getItem('io-ccx-group'); } catch (e) { return null; } })();
+const MODE = WANT === 'business' && BIZ_OK ? 'business' : 'dept';
+BOTS.forEach(b => { b.deptOrig = b.dept; if (MODE === 'business') b.dept = b.business || 'other'; });
+const DEPTS = MODE === 'business' ? { command: DEPT_TABLE.command || { id: 'command', name: 'Command & Ops', color: '#ff9c3a' }, ...BIZ_TABLE } : DEPT_TABLE;
+const STATUS = {
+  active:    { color: '#38f28a', label: 'Active' },
+  waiting:   { color: '#ffb627', label: 'Waiting on Derek' },
+  idle:      { color: '#7d8796', label: 'Idle' },
+  blocked:   { color: '#ff3b3b', label: 'Blocked' },
+  unknown:   { color: '#8ec8ff', label: 'Unknown' },
+  inactive:  { color: '#8b7ca8', label: 'Inactive' }
+};
+const stOf = b => STATUS[b.status] ? b.status : 'unknown';
+const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
+const qs = new URLSearchParams(location.search);
+
+/* ---------- freshness, asks, pins, loop-in ---------- */
+const NOW_MS = Date.now();
+const STALE_DAYS = Number(DATA.staleAfterDays) || 7;
+const hasAsk = b => stOf(b) !== 'inactive' && !!(b.waitingOn && String(b.waitingOn).trim() && !/^nothing (reported|right now)/i.test(String(b.waitingOn).trim()));
+const ageDaysOf = b => (b.lastUpdated && stOf(b) !== 'inactive' && !isNaN(new Date(b.lastUpdated))) ? Math.max(0, (NOW_MS - new Date(b.lastUpdated)) / 864e5) : null;
+const isStale = b => { const a = ageDaysOf(b); return a !== null && a > STALE_DAYS; };
+function daysWords(a) { if (a < 1) { const h = Math.round(a * 24); return h < 1 ? 'just now' : h + ' h ago'; } const d = Math.round(a); return d + (d === 1 ? ' day ago' : ' days ago'); }
+function ageShort(a) { return a === null ? '?' : a < 1 ? Math.max(1, Math.round(a * 24)) + 'h' : Math.round(a) + 'd'; }
+function freshText(b) { if (stOf(b) === 'inactive') return 'Inactive per profile'; const a = ageDaysOf(b); if (a === null) return 'Never reported'; return (a > STALE_DAYS ? 'Last known, ' : 'Reported ') + daysWords(a); }
+const DISMISS_KEY = 'io-ccx-dismissed';
+const askText = b => String(b.waitingOn || '').trim();
+let DISMISSED = (() => { try { const v = localStorage.getItem(DISMISS_KEY); if (v) { const a = JSON.parse(v); if (Array.isArray(a)) return a.filter(x => x && x.id && typeof x.ask === 'string'); } } catch (e) {} return []; })();
+const isDismissed = b => DISMISSED.some(d => d.id === b.id && d.ask === askText(b));
+const saveDismissed = () => { try { localStorage.setItem(DISMISS_KEY, JSON.stringify(DISMISSED)); } catch (e) {} };
+const allAskBots = () => BOTS.filter(hasAsk).sort((a, b) => { const x = ageDaysOf(a), y = ageDaysOf(b); if (x === null && y === null) return a.name.localeCompare(b.name); if (x === null) return 1; if (y === null) return -1; return y - x; });
+const inboxBots = () => allAskBots().filter(b => !isDismissed(b));
+const dismissedInboxBots = () => allAskBots().filter(isDismissed);
+function dismissAsk(b) { if (!b || !hasAsk(b) || isDismissed(b)) return; DISMISSED.push({ id: b.id, ask: askText(b) }); saveDismissed(); renderCondition(); renderRoster(); }
+function restoreAsk(b) { if (!b) return; const ask = askText(b); DISMISSED = DISMISSED.filter(d => !(d.id === b.id && d.ask === ask)); saveDismissed(); renderCondition(); renderRoster(); }
+function clearInbox() { for (const b of inboxBots()) DISMISSED.push({ id: b.id, ask: askText(b) }); saveDismissed(); renderCondition(); renderRoster(); }
+function restoreInbox() { const keys = new Set(dismissedInboxBots().map(b => b.id + '\n' + askText(b))); DISMISSED = DISMISSED.filter(d => !keys.has(d.id + '\n' + d.ask)); saveDismissed(); renderCondition(); renderRoster(); }
+const suggestedLoop = b => (b.loopIn || []).map(id => BOTS.find(o => o.id === id)).filter(Boolean);
+function loopNoteFor(host, bots) {
+  const ask = hasAsk(host) ? String(host.waitingOn).trim() : '';
+  if (!bots.length && !ask) return 'Select one or more bots, then copy this note into the chat.';
+  const who = bots.length ? mentionList(bots) : 'the other bots that touch this';
+  return 'Loop in ' + who + ' on this open item' + (ask ? ' — ' + host.name + ' is waiting on me for: "' + ask + '" Each of you, say what you need from me, then send me one combined recommendation. Nothing goes out or gets changed until I approve.' : ': ');
+}
+const PIN_KEY = 'io-ccx-pins';
+let PINS = (() => { try { const v = localStorage.getItem(PIN_KEY); if (v) { const a = JSON.parse(v); if (Array.isArray(a)) return a; } } catch (e) {} return Array.isArray(DATA.pins) ? [...DATA.pins] : []; })();
+const isPinned = id => PINS.includes(id);
+const plateHtml = (bot, st) => `${isPinned(bot.id) ? '<span class="pinstar">★</span>' : ''}<span class="dot" style="color:${STATUS[st].color}"></span>${esc(bot.name)}${isStale(bot) ? ` <span class="stg" title="${esc(freshText(bot))}">⏱${ageShort(ageDaysOf(bot))}</span>` : ''}`;
+
+/* ---------- time helpers ---------- */
+const fmtET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+function etStr(iso) { if (!iso) return 'Not reported'; const d = new Date(iso); return isNaN(d) ? 'Not reported' : fmtET.format(d) + ' ET'; }
+function ago(iso) {
+  if (!iso) return ''; const s = (Date.now() - new Date(iso)) / 1000; if (s < 0) return '';
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' d ago';
+}
+function stardate(d) { const y = d.getUTCFullYear(); const start = Date.UTC(y, 0, 1); const frac = (d - start) / (Date.UTC(y + 1, 0, 1) - start); return (41000 + 1000 * (y - 2024) + 1000 * frac).toFixed(1); }
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- renderer / scene ---------- */
+const host = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance', preserveDrawingBuffer: qs.has('shot') });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+host.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+labelRenderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+scene.fog = new THREE.FogExp2(0x02040a, 0.006);
+
+const portrait = () => innerWidth / innerHeight < 0.8;
+const camera = new THREE.PerspectiveCamera(portrait() ? 70 : (isMobile ? 60 : 50), innerWidth / innerHeight, 0.1, 40000);
+const HOME = portrait() ? { pos: new THREE.Vector3(0, 23, 24), target: new THREE.Vector3(0, 0, -0.6) }
+  : { pos: new THREE.Vector3(0, isMobile ? 13 : 11, isMobile ? 19 : 17.5), target: new THREE.Vector3(0, 1.2, -2.2) };
+camera.position.copy(HOME.pos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME.target);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.minDistance = 0.5; controls.maxDistance = 5000;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.rotateSpeed = isMobile ? 0.6 : 0.8;
+controls.autoRotateSpeed = 0.25;
+controls.update();
+
+let composer, bloom, glowOn = !qs.has('noglow');
+function setupComposer() {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const scale = isMobile ? 0.5 : 1;
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * scale, innerHeight * scale), isMobile ? 0.55 : 0.7, 0.5, 0.85);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+setupComposer();
+
+/* ---------- lights ---------- */
+scene.add(new THREE.AmbientLight(0x3a4a6a, 1.1));
+const hemi = new THREE.HemisphereLight(0x6fa8ff, 0x0a0c14, 0.9); scene.add(hemi);
+const keyLight = new THREE.PointLight(0x9fd0ff, 60, 30, 1.6); keyLight.position.set(0, 7, 0); scene.add(keyLight);
+const screenLight = new THREE.PointLight(0x7fb4ff, 45, 26, 1.5); screenLight.position.set(0, 3.5, -8.5); scene.add(screenLight);
+const alertLight = new THREE.PointLight(0xff2020, 0, 40, 1.2); alertLight.position.set(0, 6, 2); scene.add(alertLight);
+
+/* ---------- materials ---------- */
+const M = {
+  metal: new THREE.MeshStandardMaterial({ color: 0x1a2232, metalness: 0.55, roughness: 0.45 }),
+  metalDark: new THREE.MeshStandardMaterial({ color: 0x0c111b, metalness: 0.6, roughness: 0.55 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x0a0f18, metalness: 0.5, roughness: 0.38 }),
+  carpet: new THREE.MeshStandardMaterial({ color: 0x1b1530, metalness: 0.05, roughness: 0.95 }),
+  seat: new THREE.MeshStandardMaterial({ color: 0x3a2a1c, metalness: 0.2, roughness: 0.6 }),
+};
+const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, toneMapped: false });
+const holoMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+
+/* ---------- canvas texture helpers ---------- */
+const LC = ['#ff9c3a', '#ffcc66', '#cc99ff', '#9999ff', '#ff6b6b', '#66ccff', '#ffaa90', '#99ccff'];
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
+function lcarsStripTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 64);
+  let px = 0, i = 0;
+  while (px < 2048) { const w = 60 + ((i * 97) % 180); x.fillStyle = LC[i % LC.length]; rr(x, px + 4, 14, w, 36, 18); x.fillStyle = '#000'; x.font = 'bold 18px sans-serif'; x.fillText(String(100 + (i * 37) % 900), px + w - 40, 39); px += w + 14; i++; }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function consoleTopTexture(color, seed) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#02060c'; x.fillRect(0, 0, 256, 128);
+  x.fillStyle = color; rr(x, 6, 6, 60, 116, 14);
+  for (let i = 0; i < 12; i++) { const col = i % 4, row = Math.floor(i / 4); x.fillStyle = LC[(i + seed) % LC.length]; rr(x, 76 + col * 44, 10 + row * 38, 38, 30, 6); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+//@@BEGIN exterior
+/* ======================= EXTERIOR: Earth, sun, stars, ship hull (all procedural / bundled, no CDN) ======================= */
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const LOW = isMobile;                       // phones: fewer segments, smaller textures, fewer particles
+const D2R = Math.PI / 180;
+const RE = 1200, ALT = 190, PITCH = 30 * D2R;                 // scenic scale (not to scale): Earth radius and ship altitude, scene units
+const EARTH_C = new THREE.Vector3(0, -(RE + ALT), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), PITCH);   // the ship is pitched nose-down so Earth shows through the front window
+const baseQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), PITCH);
+const SUN0 = new THREE.Vector3(0.58, 0.30, 0.76).normalize();   // sun direction in the inertial (space) frame
+const ORBIT_PERIOD = 360;                   // seconds per scenic orbit (sunrise/sunset roughly every 3 minutes)
+const space = new THREE.Group(); space.position.copy(EARTH_C); scene.add(space);
+const orbitTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 32 * D2R);
+const orbitSpin = new THREE.Quaternion(), sunW = SUN0.clone();
+let orbitAngle = 0.35;
+
+/* ---- tiny value-noise (for clouds + fallback continents) ---- */
+const _h3 = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const l = (a, b, t) => a + (b - a) * t;
+  return l(l(l(_h3(xi, yi, zi), _h3(xi + 1, yi, zi), u), l(_h3(xi, yi + 1, zi), _h3(xi + 1, yi + 1, zi), u), v),
+           l(l(_h3(xi, yi, zi + 1), _h3(xi + 1, yi, zi + 1), u), l(_h3(xi, yi + 1, zi + 1), _h3(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+function fbm(x, y, z, o) { let a = 0.5, f = 1, s = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f, z * f); f *= 2.03; a *= 0.5; } return s; }
+function sphereCanvas(w, h, fn) {      // paint an equirectangular canvas from a per-pixel function of the 3D point on the sphere
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+  for (let j = 0; j < h; j++) { const lat = (0.5 - (j + 0.5) / h) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let i = 0; i < w; i++) { const lon = (i + 0.5) / w * Math.PI * 2, o = (j * w + i) * 4; fn(cl * Math.cos(lon), sl, cl * Math.sin(lon), lat, im.data, o); } }
+  x.putImageData(im, 0, 0); return c;
+}
+
+/* ---- Earth textures: NASA Blue Marble + city lights bundled as data URIs (earth-hi.js / earth-lo.js) ---- */
+const EARTH_TEX = window.__EARTH_TEX || null;
+function loadTex(uri, fallbackCanvas) {
+  const t = new THREE.Texture(fallbackCanvas || document.createElement('canvas')); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
+  if (fallbackCanvas) t.needsUpdate = true;
+  if (uri) { const img = new Image(); img.onload = () => { t.image = img; t.needsUpdate = true; }; img.src = uri; }
+  return t;
+}
+const earthDayTex = loadTex(EARTH_TEX && EARTH_TEX.day, EARTH_TEX ? null : sphereCanvas(512, 256, (x, y, z, lat, d, o) => {      // fallback if the texture file is missing: procedural continents
+  const n = fbm(x * 2.2 + 3, y * 2.2, z * 2.2, 5), land = n > 0.52, ice = Math.abs(lat) > 1.25;
+  const c = ice ? [235, 240, 245] : land ? [70 + n * 90, 110 + n * 70, 60] : [10, 40 + n * 60, 90 + n * 70]; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }));
+const earthNightTex = loadTex(EARTH_TEX && EARTH_TEX.night, EARTH_TEX ? null : sphereCanvas(256, 128, (x, y, z, lat, d, o) => { d[o] = d[o + 1] = d[o + 2] = fbm(x * 5, y * 5, z * 5, 3) > 0.62 ? 90 : 0; d[o + 3] = 255; }));
+const cloudTex = new THREE.Texture(document.createElement('canvas')); cloudTex.colorSpace = THREE.SRGBColorSpace; cloudTex.wrapS = THREE.RepeatWrapping;
+function paintClouds() {      // procedural clouds, generated once (after first paint, so startup stays quick)
+  const cv = sphereCanvas(LOW ? 512 : 1024, LOW ? 256 : 512, (x, y, z, lat, d, o) => {
+    const n = fbm(x * 2.6 + 7, y * 3.2, z * 2.6, LOW ? 4 : 5) * 1.0 + 0.10 * Math.sin(lat * 5.0 + 1.0), a = Math.min(1, Math.max(0, (n - 0.50) / 0.20));
+    d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = Math.round(a * a * (3 - 2 * a) * 235); });
+  cloudTex.image = cv; cloudTex.needsUpdate = true;
+}
+setTimeout(paintClouds, 900);
+
+const EARTH_VS = `varying vec2 vUv; varying vec3 vWN; varying vec3 vWP;
+  void main(){ vUv=uv; vWN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.0); vWP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`;
+const sunU = { value: sunW };
+const earthMat = new THREE.ShaderMaterial({
+  uniforms: { uSun: sunU, uDay: { value: earthDayTex }, uNight: { value: earthNightTex } }, vertexShader: EARTH_VS,
+  fragmentShader: `varying vec2 vUv; varying vec3 vWN; varying vec3 vWP; uniform vec3 uSun; uniform sampler2D uDay; uniform sampler2D uNight;
+    void main(){
+      vec3 N=normalize(vWN); vec3 V=normalize(cameraPosition-vWP); float ndl=dot(N,uSun);
+      float dayK=smoothstep(-0.10,0.22,ndl); vec3 d=texture2D(uDay,vUv).rgb; float lum=texture2D(uNight,vUv).r;
+      float ocean=smoothstep(0.02,0.14,d.b-d.r-0.03);
+      vec3 col=d*(0.012+max(ndl,0.0)*1.22);
+      vec3 R=reflect(-uSun,N); col+=vec3(1.0,0.96,0.88)*pow(max(dot(R,V),0.0),60.0)*ocean*0.55*dayK;
+      float tw=exp(-pow((ndl-0.02)/0.11,2.0)); col+=vec3(1.0,0.42,0.12)*tw*0.20*d.g;
+      col+=vec3(1.0,0.72,0.35)*pow(lum,1.35)*(1.0-dayK)*1.55;
+      float fr=pow(1.0-max(dot(N,V),0.0),3.0); col+=vec3(0.30,0.55,1.0)*fr*0.55*(0.12+dayK);
+      gl_FragColor=vec4(col,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const earth = new THREE.Mesh(new THREE.SphereGeometry(RE, LOW ? 72 : 160, LOW ? 36 : 80), earthMat); earth.rotation.y = -1.9; space.add(earth);
+const cloudMat = new THREE.ShaderMaterial({
+  uniforms: { uSun: sunU, uCl: { value: cloudTex } }, vertexShader: EARTH_VS, transparent: true, depthWrite: false,
+  fragmentShader: `varying vec2 vUv; varying vec3 vWN; varying vec3 vWP; uniform vec3 uSun; uniform sampler2D uCl;
+    void main(){ float a=texture2D(uCl,vUv).a; vec3 N=normalize(vWN); float ndl=dot(N,uSun); float lit=0.035+smoothstep(-0.12,0.35,ndl)*0.98;
+      vec3 c=vec3(lit); c+=vec3(1.0,0.45,0.2)*exp(-pow((ndl-0.02)/0.12,2.0))*0.25;
+      gl_FragColor=vec4(c,a*0.88);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(RE * 1.006, LOW ? 64 : 128, LOW ? 32 : 64), cloudMat); clouds.rotation.y = -1.9; space.add(clouds);
+const atmoMat = new THREE.ShaderMaterial({
+  uniforms: { uSun: sunU }, vertexShader: EARTH_VS, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  fragmentShader: `varying vec2 vUv; varying vec3 vWN; varying vec3 vWP; uniform vec3 uSun;
+    void main(){ vec3 N=-normalize(vWN); vec3 V=normalize(cameraPosition-vWP); float c=max(dot(-N,V),0.0);   // back faces: 0 at the shell rim
+      float rim=smoothstep(0.0,0.26,c)*(1.0-smoothstep(0.26,0.62,c)); float sunSide=0.18+0.82*smoothstep(-0.35,0.45,dot(-N,uSun));
+      vec3 col=mix(vec3(0.12,0.38,1.0),vec3(0.55,0.80,1.0),smoothstep(0.0,0.2,c))*rim*sunSide*2.2; gl_FragColor=vec4(col,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+space.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.05, 96, 48), atmoMat));
+
+/* ---- sun (sprite glow, lives in the inertial frame) + lights ---- */
+function radialTex(stops, size = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  stops.forEach(([p, col]) => g.addColorStop(p, col)); x.fillStyle = g; x.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const sunTex = radialTex([[0, 'rgba(255,255,245,1)'], [0.10, 'rgba(255,244,214,0.95)'], [0.28, 'rgba(255,200,120,0.35)'], [0.6, 'rgba(255,150,60,0.08)'], [1, 'rgba(255,120,40,0)']]);
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, toneMapped: false }));
+sunSprite.scale.setScalar(2600); sunSprite.position.copy(SUN0).multiplyScalar(9000); space.add(sunSprite);
+const sunLight = new THREE.DirectionalLight(0xfff0d8, 2.3); scene.add(sunLight);
+const earthshine = new THREE.DirectionalLight(0x3f78d8, 0.85); earthshine.position.copy(EARTH_C).normalize(); scene.add(earthshine);
+
+/* ---- stars + Milky Way band (inertial frame, so they sweep slowly as the ship orbits) ---- */
+{
+  const n = LOW ? 2600 : 5200, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const band = new THREE.Vector3(0.3, 0.85, 0.42).normalize(), a1 = new THREE.Vector3().crossVectors(band, new THREE.Vector3(0, 0, 1)).normalize(), a2 = new THREE.Vector3().crossVectors(band, a1);
+  for (let i = 0; i < n; i++) {
+    let v;
+    if (i < n * 0.4) { const th = Math.random() * 6.2832, off = (Math.random() + Math.random() + Math.random() - 1.5) * 0.35; v = a1.clone().multiplyScalar(Math.cos(th)).addScaledVector(a2, Math.sin(th)).addScaledVector(band, off).normalize(); }
+    else { const u = Math.random() * 2 - 1, th = Math.random() * 6.2832, s = Math.sqrt(1 - u * u); v = new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th)); }
+    const r = 9200 + Math.random() * 600; p.set([v.x * r, v.y * r, v.z * r], i * 3);
+    const k = (i < n * 0.4 ? 0.35 : 0.55) + Math.random() * 0.45, tint = Math.random(); col.set([k * (tint > 0.82 ? 1 : 0.82), k * 0.92, k * (tint < 0.25 ? 1 : 0.96)], i * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  var stars = new THREE.Points(g, new THREE.PointsMaterial({ size: LOW ? 1.7 : 1.4, sizeAttenuation: false, vertexColors: true, fog: false, toneMapped: false, depthWrite: false }));
+  space.add(stars);
+  const bg = new THREE.BufferGeometry(), bp = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) { const u = Math.random() * 2 - 1, th = Math.random() * 6.2832, s = Math.sqrt(1 - u * u); bp.set([s * Math.cos(th) * 9500, u * 9500, s * Math.sin(th) * 9500], i * 3); }
+  bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+  space.add(new THREE.Points(bg, new THREE.PointsMaterial({ size: LOW ? 3.2 : 2.8, sizeAttenuation: false, color: 0xe8f0ff, fog: false, toneMapped: false, depthWrite: false })));
+}
+
+/* ---- a few satellites in the inertial frame (give the orbit visible parallax) ---- */
+const sats = [];
+{
+  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a23a, metalness: 0.8, roughness: 0.35 }), panelM = new THREE.MeshStandardMaterial({ color: 0x1d3f8f, metalness: 0.6, roughness: 0.3, emissive: 0x0a1b44 });
+  for (let i = 0; i < (LOW ? 3 : 5); i++) {
+    const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), gold));
+    for (const sx of [-1, 1]) { const pnl = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 2.6), panelM); pnl.position.x = sx * 4.8; g.add(pnl); }
+    g.scale.setScalar(1.2 + i * 0.25); space.add(g);
+    const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.3, Math.random() - 0.5).normalize();
+    const start = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 1, 0.2)).normalize().multiplyScalar(RE + ALT * (0.7 + 0.18 * i));
+    sats.push({ g, axis, start, w: (0.012 + 0.006 * i) * (i % 2 ? 1 : -1), a: Math.random() * 6.28 });
+  }
+}
+
+/* ---- space dust streaming past (sense of speed, visible near the ship) ---- */
+const dust = (() => {
+  const n = LOW ? 140 : 320, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 420, (Math.random() - 0.4) * 160, (Math.random() - 0.5) * 420], i * 3);
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, color: 0xcfe2ff, transparent: true, opacity: 0.5, fog: false, toneMapped: false, depthWrite: false }));
+  m.frustumCulled = false; scene.add(m); return m;
+})();
+
+/* ---- the ship: saucer section, secondary hull, nacelles (procedural) ---- */
+const hull = new THREE.Group(); scene.add(hull);
+const shipLights = [];      // blinking nav lights
+const plumes = [];
+const HM = {};
+const saucerPts = new THREE.SplineCurve([[0, -0.05], [10, -0.05], [16, -0.25], [22, -0.9], [27, -1.9], [30, -2.9], [31.2, -3.9], [30.3, -4.9], [26, -5.6], [18, -6.7], [9, -8.0], [0, -8.8]].map(p => new THREE.Vector2(p[0], p[1]))).getSpacedPoints(72);
+{
+  const W = LOW ? 1024 : 2048, H = LOW ? 256 : 512, c = document.createElement('canvas'), w = document.createElement('canvas'); c.width = w.width = W; c.height = w.height = H;
+  const x = c.getContext('2d'), y = w.getContext('2d'); x.fillStyle = '#a9b4c6'; x.fillRect(0, 0, W, H); y.fillStyle = '#000'; y.fillRect(0, 0, W, H);
+  let s = 90210; const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const cols = LOW ? 36 : 72, rows = LOW ? 14 : 28, cw = W / cols, ch = H / rows;
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const g = Math.floor(150 + rnd() * 40); x.fillStyle = `rgb(${g - 4},${g + 3},${g + 16})`; x.fillRect(q * cw, r * ch, cw, ch); }
+  x.strokeStyle = 'rgba(25,35,55,.55)'; x.lineWidth = LOW ? 1 : 1.4;
+  for (let q = 0; q <= cols; q++) { x.beginPath(); x.moveTo(q * cw, 0); x.lineTo(q * cw, H); x.stroke(); }
+  for (let r = 0; r <= rows; r++) { x.beginPath(); x.moveTo(0, r * ch); x.lineTo(W, r * ch); x.stroke(); }
+  const vAt = (px, py) => { let best = 0, bd = 1e9; saucerPts.forEach((p, j) => { const d = (p.x - px) ** 2 + (p.y - py) ** 2; if (d < bd) { bd = d; best = j; } }); return best / (saucerPts.length - 1); };
+  const row = (v, dotW, dotH, step, prob, warm) => { const yy = (1 - v) * H; for (let px = 0; px < W; px += step) { if (rnd() > prob) continue; const tone = rnd(); y.fillStyle = warm ? (tone > 0.5 ? '#ffd9a0' : '#ffe9c8') : (tone > 0.5 ? '#bfe3ff' : '#e4f2ff'); y.fillRect(px, yy - dotH / 2, dotW, dotH); x.fillStyle = 'rgba(10,16,30,.8)'; x.fillRect(px - 1, yy - dotH / 2 - 1, dotW + 2, dotH + 2); } };
+  const k = LOW ? 0.5 : 1;
+  row(vAt(24, -1.4), 7 * k, 4 * k, 16 * k, 0.8, true); row(vAt(27.5, -2.2), 7 * k, 4 * k, 16 * k, 0.75, true);
+  row(vAt(31, -3.5), 6 * k, 5 * k, 12 * k, 0.85, false); row(vAt(31, -4.3), 6 * k, 5 * k, 12 * k, 0.8, true);
+  row(vAt(24, -5.8), 6 * k, 3 * k, 18 * k, 0.6, true);
+  x.fillStyle = 'rgba(255,156,58,.9)'; const vb = vAt(31.2, -3.9); x.fillRect(0, (1 - vb) * H - 1.5, W, 3);   // orange rim stripe
+  const t = new THREE.CanvasTexture(c), e = new THREE.CanvasTexture(w); [t, e].forEach(tt => { tt.colorSpace = THREE.SRGBColorSpace; tt.wrapS = THREE.RepeatWrapping; tt.anisotropy = 4; });
+  HM.hull = new THREE.MeshStandardMaterial({ color: 0xdfe6f2, map: t, metalness: 0.28, roughness: 0.55, emissive: 0xffffff, emissiveMap: e, emissiveIntensity: 1.6 });
+}
+HM.dark = new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.5, roughness: 0.5 });
+HM.plain = new THREE.MeshStandardMaterial({ color: 0xc3ccdb, metalness: 0.3, roughness: 0.5 });
+const saucer = new THREE.Mesh(new THREE.LatheGeometry(saucerPts, LOW ? 64 : 128), HM.hull); hull.add(saucer);
+{
+  const axial = (prof, seg) => { const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg); g.rotateX(Math.PI / 2); return g; };   // axis along +Z
+  const sec = new THREE.Mesh(axial([[0.01, 0], [2.4, 1.2], [4.0, 4.5], [4.9, 11], [4.9, 26], [4.3, 36], [2.9, 44], [0.01, 46]], LOW ? 20 : 36), HM.plain); sec.position.set(0, -9.2, 24); hull.add(sec);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 7.5, 28), HM.plain); neck.scale.z = 2.0; neck.position.set(0, -7.0, 22); hull.add(neck);
+  const dish = new THREE.Mesh(new THREE.CircleGeometry(1.7, 28), glow(0x6fd4ff)); dish.position.set(0, -9.2, 23.7); dish.rotation.y = Math.PI; hull.add(dish);
+  const dishRing = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.2, 8, 28), HM.dark); dishRing.position.set(0, -9.2, 23.8); hull.add(dishRing);
+  const nac = axial([[0.01, 0], [1.4, 0.8], [2.2, 3.5], [2.45, 10], [2.45, 33], [1.9, 37.5], [0.01, 40]], LOW ? 18 : 32);
+  const strut = (a, b, w) => { const len = a.distanceTo(b), m = new THREE.Mesh(new THREE.BoxGeometry(w, w * 0.7, len), HM.plain); m.position.copy(a).lerp(b, 0.5); m.lookAt(b); hull.add(m); };
+  for (const sx of [-1, 1]) {
+    const n = new THREE.Mesh(nac, HM.plain); n.position.set(sx * 15.5, -2.5, 45); hull.add(n);
+    const bus = new THREE.Mesh(new THREE.SphereGeometry(1.45, 18, 14), glow(0xff4a24)); bus.position.set(sx * 15.5, -2.5, 45.4); hull.add(bus);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 24), glow(0x4ab4ff)); strip.position.set(sx * (15.5 + 2.32), -2.5, 62); hull.add(strip);
+    const strip2 = strip.clone(); strip2.position.x = sx * (15.5 - 2.32); hull.add(strip2);
+    strut(new THREE.Vector3(sx * 3.5, -7, 35), new THREE.Vector3(sx * 14.5, -3, 52), 1.4); strut(new THREE.Vector3(sx * 3.5, -7.5, 47), new THREE.Vector3(sx * 14.5, -3, 63), 1.4);
+    const pl = new THREE.Mesh(new THREE.ConeGeometry(2.0, 26, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    pl.geometry.rotateX(Math.PI / 2); pl.position.set(sx * 15.5, -2.5, 85 + 13); hull.add(pl); plumes.push(pl);
+    const eg = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), glow(0xbfe6ff)); eg.position.set(sx * 15.5, -2.5, 85.05); hull.add(eg);
+  }
+  for (const sx of [-1, 1]) {      // main impulse engines (rear of the secondary hull)
+    const eg = new THREE.Mesh(new THREE.CircleGeometry(1.5, 18), glow(0xffb070)); eg.position.set(sx * 2.2, -9.2, 70.1); hull.add(eg);
+    const pl = new THREE.Mesh(new THREE.ConeGeometry(1.5, 14, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    pl.geometry.rotateX(Math.PI / 2); pl.position.set(sx * 2.2, -9.2, 77); hull.add(pl); plumes.push(pl);
+  }
+  // bridge collar, rings and fittings on the saucer
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(12.3, 0.16, 8, 96), glow(0x59d8ff)); collar.rotation.x = Math.PI / 2; collar.position.y = 0.02; hull.add(collar);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(12.1, 12.7, 0.5, 96, 1, true), HM.plain); base.position.y = -0.18; hull.add(base);
+  for (const r of [17, 22.5]) { const yy = saucerPts.reduce((b, p) => Math.abs(p.x - r) < Math.abs(b.x - r) ? p : b).y + 0.05; const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 128), glow(0x59d8ff, 0.7)); t.rotation.x = Math.PI / 2; t.position.y = yy; hull.add(t); }
+  const rnd = (() => { let s = 4242; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; })();
+  for (let i = 0; i < (LOW ? 8 : 16); i++) { const a = rnd() * 6.283, r = 15 + rnd() * 12, yy = saucerPts.reduce((b, p) => Math.abs(p.x - r) < Math.abs(b.x - r) ? p : b).y;
+    const m = new THREE.Mesh(i % 3 ? new THREE.SphereGeometry(0.5 + rnd() * 0.6, 12, 8, 0, 6.283, 0, 1.6) : new THREE.BoxGeometry(1 + rnd() * 1.4, 0.4, 1 + rnd() * 1.4), HM.dark); m.position.set(Math.sin(a) * r, yy + 0.1, Math.cos(a) * r); hull.add(m); }
+  for (const sx of [-1, 1]) { const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 6, 6), HM.dark); ant.position.set(sx * 7, 2.5, 17); hull.add(ant); }
+  const lamp = (c, x, yy, z, rate, ph) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), glow(c)); m.position.set(x, yy, z); hull.add(m); shipLights.push({ m, c: new THREE.Color(c), rate, ph }); };
+  lamp(0xff2a2a, -31.2, -3.9, 0, 1.0, 0); lamp(0x2aff5a, 31.2, -3.9, 0, 1.0, 0.5); lamp(0xffffff, 0, 3.2, 21, 0.8, 0.2); lamp(0xffffff, 0, -9.5, 40, 0.8, 0.7);
+  lamp(0xff2a2a, -18.5, -2.5, 48, 1.0, 0.3); lamp(0x2aff5a, 18.5, -2.5, 48, 1.0, 0.8); lamp(0xffffff, -0.0, -3.8, 66, 0.6, 0.0);
+}
+const SHIP_C = new THREE.Vector3(0, -4, 16);
+
+/* ---- per-frame exterior update ---- */
+function updateSpace(dt, t, camDist) {
+  orbitAngle -= dt * 6.2832 / ORBIT_PERIOD;
+  orbitSpin.setFromAxisAngle(new THREE.Vector3(1, 0, 0), orbitAngle); space.quaternion.copy(baseQ).multiply(orbitTilt).multiply(orbitSpin);
+  sunW.copy(SUN0).applyQuaternion(space.quaternion);
+  sunLight.position.copy(sunW).multiplyScalar(600);
+  const sh = Math.max(0.0, sunW.y);                           // sun above the ship's horizon -> hull is sunlit
+  sunLight.intensity = 2.3;
+  earth.rotation.y -= dt * 0.004; clouds.rotation.y -= dt * 0.0055;
+  for (const s of sats) { s.a += s.w * dt; s.g.position.copy(s.start).applyAxisAngle(s.axis, s.a); s.g.rotation.y += dt * 0.2; }
+  for (const l of shipLights) { const k = (Math.sin(t * 6.2832 * l.rate + l.ph * 6.2832) > 0.55) ? 1 : 0.15; l.m.material.color.copy(l.c).multiplyScalar(k * 1.6); l.m.scale.setScalar(0.7 + 0.5 * k); }
+  for (let i = 0; i < plumes.length; i++) { const p = plumes[i]; p.scale.set(1, 1, 0.9 + 0.12 * Math.sin(t * 22 + i * 2) + 0.06 * Math.sin(t * 37 + i)); p.material.opacity = 0.26 + 0.07 * Math.sin(t * 17 + i); }
+  // dust: stream toward the stern so the ship reads as flying forward; fades with distance
+  const arr = dust.geometry.attributes.position.array, sp = 38 * dt;
+  for (let i = 0; i < arr.length; i += 3) { arr[i + 2] += sp; if (arr[i + 2] > 210) { arr[i + 2] -= 420; arr[i] = (Math.random() - 0.5) * 420; arr[i + 1] = (Math.random() - 0.4) * 160; } }
+  dust.geometry.attributes.position.needsUpdate = true;
+  dust.material.opacity = 0.55 * (1 - sstep(120, 320, camDist));
+  dust.visible = dust.material.opacity > 0.02;
+}
+//@@END exterior
+/* ---------- room ---------- */
+const ROOM_R = 11.6, PLAT_R = 7.1, PLAT_H = 0.35;
+const room = new THREE.Group(); scene.add(room);
+{
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.4, 96), M.floor); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  const well = new THREE.Mesh(new THREE.CircleGeometry(PLAT_R - 0.15, 96), M.carpet); well.rotation.x = -Math.PI / 2; well.position.y = 0.005; room.add(well);
+  // raised platform ring
+  const plat = new THREE.Mesh(new THREE.RingGeometry(PLAT_R, ROOM_R, 128, 1), M.metal); plat.rotation.x = -Math.PI / 2; plat.position.y = PLAT_H; room.add(plat);
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(PLAT_R, PLAT_R, PLAT_H, 128, 1, true), M.metalDark); step.position.y = PLAT_H / 2; room.add(step);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(PLAT_R, 0.025, 6, 160), glow(0x59d8ff)); edge.rotation.x = Math.PI / 2; edge.position.y = PLAT_H + 0.01; room.add(edge);
+  // floor rings in the well
+  for (const r of [2.4, 4.6]) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.03, 128), glow(0x2a6c9a, 0.6)); m.rotation.x = -Math.PI / 2; m.position.y = 0.012; room.add(m); }
+  // perimeter wall (open at front for viewscreen)
+  const wallH = 2.6, gap = THREE.MathUtils.degToRad(36);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(ROOM_R, ROOM_R, wallH, 128, 1, true, Math.PI + gap, Math.PI * 2 - gap * 2),
+    new THREE.MeshStandardMaterial({ color: 0x141b29, metalness: 0.5, roughness: 0.5, side: THREE.BackSide }));
+  wall.position.y = PLAT_H + wallH / 2; room.add(wall);
+  const strip = new THREE.Mesh(new THREE.CylinderGeometry(ROOM_R - 0.03, ROOM_R - 0.03, 0.32, 128, 1, true, Math.PI + gap, Math.PI * 2 - gap * 2),
+    new THREE.MeshBasicMaterial({ map: lcarsStripTexture(), side: THREE.BackSide, toneMapped: false }));
+  strip.position.y = PLAT_H + 1.75; room.add(strip); room.userData.strip = strip;
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(ROOM_R - 0.05, 0.04, 6, 160, Math.PI * 2 - gap * 2), glow(0xff9c3a));
+  rail.rotation.set(Math.PI / 2, 0, 0); rail.rotation.z = -Math.PI / 2 + gap; rail.position.y = PLAT_H + wallH; room.add(rail);
+  // dome ribs + halo
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.06, 8, 160), glow(0x59d8ff, 0.9)); halo.rotation.x = Math.PI / 2; halo.position.y = 6.2; room.add(halo); room.userData.halo = halo;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 0.35, 48), M.metal); hub.position.y = 6.9; room.add(hub);
+  const hubGlow = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), glow(0x9fe3ff)); hubGlow.rotation.x = Math.PI / 2; hubGlow.position.y = 6.71; room.add(hubGlow);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3 || Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.3) continue;
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(Math.sin(a) * ROOM_R, PLAT_H + wallH, Math.cos(a) * ROOM_R),
+      new THREE.Vector3(Math.sin(a) * 9.5, 6.4, Math.cos(a) * 9.5), new THREE.Vector3(Math.sin(a) * 1.6, 6.9, Math.cos(a) * 1.6));
+    room.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.07, 6), M.metal));
+  }
+  // (front window wall + sill are built in the bridge-extras block below)
+}
+/* ---------- viewscreen: now a real window onto space + Earth (see glass dome); the LATEST ticker sits on the sill ---------- */
+const warpUniforms = { uTime: { value: 0 }, uWarp: { value: 1 } };
+const SCREEN = { w: 12, h: 5, y: 2.94, z: -ROOM_R + 0.45 };
+/* viewscreen ticker (canvas) */
+const tick = { c: document.createElement('canvas'), x: 0, items: [] };
+tick.c.width = 2048; tick.c.height = 96; tick.ctx = tick.c.getContext('2d');
+tick.tex = new THREE.CanvasTexture(tick.c); tick.tex.colorSpace = THREE.SRGBColorSpace;
+{
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.w * 96 / 2048), new THREE.MeshBasicMaterial({ map: tick.tex, toneMapped: false, transparent: true }));
+  m.position.set(0, SCREEN.y - SCREEN.h / 2 + 0.36, SCREEN.z + 0.02); room.add(m);
+}
+function drawTicker(dt) {
+  const x = tick.ctx; x.clearRect(0, 0, 2048, 96);
+  x.fillStyle = 'rgba(0,8,20,0.78)'; x.fillRect(0, 10, 2048, 76);
+  x.fillStyle = '#ff9c3a'; rr(x, 0, 10, 210, 76, 0); x.fillStyle = '#000'; x.font = 'bold 34px sans-serif'; x.fillText('LATEST', 40, 60);
+  x.save(); x.beginPath(); x.rect(220, 0, 1828, 96); x.clip();
+  x.font = '600 36px sans-serif';
+  if (!tick.total) { tick.total = 0; for (const it of tick.items) { it.w1 = x.measureText(it.name.toUpperCase() + '  ').width; x.font = '400 36px sans-serif'; it.w2 = x.measureText(it.text).width + 90; x.font = '600 36px sans-serif'; tick.total += it.w1 + it.w2; } }
+  tick.x -= dt * 130; if (tick.x < -tick.total) tick.x += tick.total;
+  let px = 2048 + tick.x; if (px > 2048) px -= tick.total;
+  for (let rep = 0; rep < 3; rep++) for (const it of tick.items) {
+    if (px > 2048) break;
+    if (px + it.w1 + it.w2 > 220) {
+      x.font = '600 36px sans-serif'; x.fillStyle = it.color; x.fillText(it.name.toUpperCase(), px, 60);
+      x.font = '400 36px sans-serif'; x.fillStyle = '#dfe9ff'; x.fillText(it.text, px + it.w1, 60);
+    }
+    px += it.w1 + it.w2;
+  }
+  x.restore(); tick.tex.needsUpdate = true;
+}
+
+/* ---------- captain's chair ---------- */
+const CAPTAIN_POS = new THREE.Vector3(0, 0, 1.3);
+const clickables = [];
+{
+  const g = new THREE.Group(); g.position.copy(CAPTAIN_POS); room.add(g);
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.16, 48), M.metal); dais.position.y = 0.08; g.add(dais);
+  const daisRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.025, 6, 96), glow(0xffffff)); daisRing.rotation.x = Math.PI / 2; daisRing.position.y = 0.17; g.add(daisRing);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.5, 16), M.metalDark); post.position.y = 0.4; g.add(post);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.85), M.seat); seat.position.y = 0.72; g.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.18), M.seat); back.position.set(0, 1.35, 0.38); back.rotation.x = -0.12; g.add(back);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.9), M.metal); arm.position.set(sx * 0.58, 0.95, 0.02); g.add(arm);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.5), glow(sx < 0 ? 0xff9c3a : 0x59d8ff)); pad.rotation.x = -Math.PI / 2; pad.position.set(sx * 0.58, 1.025, -0.05); g.add(pad);
+  }
+  [dais, seat, back].forEach(m => { m.userData.captain = true; clickables.push(m); });
+  const lab = document.createElement('div'); lab.className = 'captain'; lab.textContent = '★ CAPTAIN · ' + (DATA.captain?.name || 'Derek').split(' ')[0].toUpperCase();
+  lab.addEventListener('click', e => { e.stopPropagation(); openCaptain(); });
+  const o = new CSS2DObject(lab); o.position.set(0, 2.35, 0.35); g.add(o);
+}
+
+//@@BEGIN interior
+/* ======================= BRIDGE INTERIOR EXTRAS: glass dome, window wall, helm, holo table, rail, lights ======================= */
+const bridgeAnim = { chase: null, sweep: null, globe: null, marker: null, nav: null, navTex: null, navT: 0, domeMat: null };
+{
+  // ---- glass dome over the bridge (see-through; the stars, Earth and sun show through it) ----
+  const domeR = 18.5, domeY0 = -11.5, domeTh = Math.asin(11.55 / domeR);
+  bridgeAnim.domeMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.6); float a=0.022+0.30*f; gl_FragColor=vec4(vec3(0.35,0.62,1.0)*(0.45+f),a); }`
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(domeR, LOW ? 56 : 112, LOW ? 12 : 22, 0, Math.PI * 2, 0, domeTh), bridgeAnim.domeMat); dome.position.y = domeY0; dome.renderOrder = 5; room.add(dome);
+  const domeRing = new THREE.Mesh(new THREE.TorusGeometry(11.55, 0.13, 8, 128), M.metalDark); domeRing.rotation.x = Math.PI / 2; domeRing.position.y = 2.95; room.add(domeRing);
+  // chase lights around the dome base (animated)
+  const cc = document.createElement('canvas'); cc.width = 512; cc.height = 16; const cx = cc.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, 512, 16);
+  for (let i = 0; i < 64; i++) { cx.fillStyle = i % 8 < 2 ? '#ffd9a0' : (i % 4 === 0 ? '#59d8ff' : '#16314f'); cx.fillRect(i * 8 + 2, 5, 4, 6); }
+  const ct = new THREE.CanvasTexture(cc); ct.wrapS = THREE.RepeatWrapping; ct.repeat.set(3, 1); ct.colorSpace = THREE.SRGBColorSpace; bridgeAnim.chase = ct;
+  const chase = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 0.16, 128, 1, true), new THREE.MeshBasicMaterial({ map: ct, side: THREE.BackSide, toneMapped: false })); chase.position.y = 2.82; room.add(chase);
+
+  // ---- front window wall: sill console (the LATEST ticker sits on it) + side bulkheads; the glass dome above is the window ----
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.9, 0.7), M.metal); sill.position.set(0, PLAT_H + 0.45, -ROOM_R + 0.1); room.add(sill);
+  const sillTop = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.06, 0.1), glow(0xff9c3a)); sillTop.position.set(0, PLAT_H + 0.92, -ROOM_R + 0.38); room.add(sillTop);
+  const sillLow = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.05, 0.1), glow(0x59d8ff)); sillLow.position.set(0, PLAT_H + 0.1, -ROOM_R + 0.4); room.add(sillLow);
+  for (const sx of [-1, 1]) {
+    const a = new THREE.Vector3(sx * 6.82, 0, -9.38), b = new THREE.Vector3(sx * 7.2, 0, -ROOM_R + 0.1), len = a.distanceTo(b);
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, len), new THREE.MeshStandardMaterial({ color: 0x141b29, metalness: 0.5, roughness: 0.5 })); seg.position.copy(a).lerp(b, 0.5); seg.position.y = PLAT_H + 1.3; seg.lookAt(b.x, seg.position.y, b.z); room.add(seg);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.6, 0.7), M.metalDark); post.position.set(sx * 7.1, PLAT_H + 1.3, -ROOM_R + 0.1); room.add(post);
+  }
+
+  // ---- helm / nav consoles in front of the window ----
+  const navC = document.createElement('canvas'); navC.width = 256; navC.height = 128; bridgeAnim.nav = navC.getContext('2d'); const navTex = new THREE.CanvasTexture(navC); navTex.colorSpace = THREE.SRGBColorSpace; bridgeAnim.navTex = navTex;
+  const helmTop = consoleTopTexture('#59d8ff', 3);
+  for (const sx of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(sx * 2.25, 0, -9.0); room.add(g);
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.95, 0.7), M.metal); ped.position.y = 0.5; g.add(ped);
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.85), M.metalDark); desk.position.set(0, 1.04, 0.1); desk.rotation.x = 0.42; g.add(desk);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 0.7), new THREE.MeshBasicMaterial({ map: helmTop, toneMapped: false, color: 0xbbbbbb })); top.position.set(0, 1.08, 0.12); top.rotation.x = -Math.PI / 2 + 0.42; g.add(top);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshBasicMaterial({ map: navTex, toneMapped: false })); scr.position.set(0, 1.78, -0.28); g.add(scr);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.06), M.metalDark); fr.position.set(0, 1.78, -0.33); g.add(fr);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.04, 0.74), glow(0x59d8ff)); trim.position.set(0, 0.04, 0.0); g.add(trim);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.5, 12), M.metalDark); post.position.set(0, 0.28, 1.5); g.add(post);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.7), M.seat); seat.position.set(0, 0.6, 1.5); g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.14), M.seat); back.position.set(0, 1.1, 1.88); back.rotation.x = -0.1; g.add(back);
+  }
+
+  // ---- tactical holo-globe on a pedestal at the centre of the well ----
+  {
+    const g = new THREE.Group(); g.position.set(0, 0, -1.2); room.add(g);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.78, 0.5, 32), M.metal); ped.position.y = 0.25; g.add(ped);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 48), glow(0x59d8ff)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.52; g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.75, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); beam.position.y = 0.9; g.add(beam);
+    const globe = new THREE.Group(); globe.position.y = 1.35; g.add(globe);
+    const sph = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), new THREE.MeshBasicMaterial({ map: earthDayTex, color: 0x8fdcff, transparent: true, opacity: 0.62, toneMapped: false })); globe.add(sph);
+    globe.add(new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12), new THREE.MeshBasicMaterial({ color: 0x59d8ff, wireframe: true, transparent: true, opacity: 0.22, toneMapped: false })));
+    const orb = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.008, 6, 64), glow(0xffcc66, 0.8)); orb.rotation.x = Math.PI / 2 + 0.5; g.add(orb); orb.position.y = 1.35;
+    const mk = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 8), glow(0xffcc66)); mk.rotation.x = Math.PI / 2; g.add(mk);
+    bridgeAnim.globe = globe; bridgeAnim.marker = mk; bridgeAnim.markerBase = new THREE.Vector3(0, 1.35, 0);
+  }
+
+  // ---- floor radar sweep ----
+  { const sw = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48, 0, 0.7), new THREE.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); sw.rotation.x = -Math.PI / 2; sw.position.y = 0.022; room.add(sw); bridgeAnim.sweep = sw; }
+
+  if (!LOW) {
+    // ---- rail around the command well + wall light posts ----
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), M.metalDark, 64), m4 = new THREE.Matrix4();
+    for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; m4.makeTranslation(Math.sin(a) * (PLAT_R + 0.22), PLAT_H + 0.31, Math.cos(a) * (PLAT_R + 0.22)); posts.setMatrixAt(i, m4); }
+    room.add(posts);
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(PLAT_R + 0.22, 0.022, 6, 160), glow(0xcfe9ff, 0.55)); rail.rotation.x = Math.PI / 2; rail.position.y = PLAT_H + 0.62; room.add(rail);
+    const lp = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1.9, 0.07), new THREE.MeshBasicMaterial({ toneMapped: false }), 40), col = new THREE.Color(); let n = 0;
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; if (Math.abs(Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) - Math.PI) < 0.7) continue; m4.makeTranslation(Math.sin(a) * (ROOM_R - 0.12), PLAT_H + 1.3, Math.cos(a) * (ROOM_R - 0.12)); lp.setMatrixAt(n, m4); col.set(i % 5 === 0 ? 0xff9c3a : 0x59d8ff).multiplyScalar(0.35 + 0.65 * ((i * 37) % 10) / 10); lp.setColorAt(n, col); n++; }
+    lp.count = n; room.add(lp);
+  }
+
+  // ---- warp viewscreen (original shader from the previous build): a second mode of the front window, toggled by the "Warp" button ----
+  const WARP = { w: 12, h: 5, y: 3.65, z: -ROOM_R + 0.18 };
+  const wg = new THREE.Group(); wg.visible = false; room.add(wg);
+  const wmat = new THREE.ShaderMaterial({
+    uniforms: warpUniforms, toneMapped: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime; uniform float uWarp;
+      float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+      float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        vec2 uv=vUv-0.5; uv.x*=2.4;
+        float r=length(uv); float a=atan(uv.y,uv.x)/6.28318+0.5;
+        vec3 col=vec3(0.0);
+        // nebula
+        float n=noise(uv*3.0+vec2(uTime*0.02,0.0))*0.6+noise(uv*7.0-uTime*0.03)*0.4;
+        col+=vec3(0.10,0.04,0.22)*n*1.4+vec3(0.0,0.08,0.18)*(1.0-n);
+        for(int L=0;L<3;L++){
+          float fl=float(L); float seg=160.0+fl*110.0;
+          float f=a*seg; float id=floor(f); float fr=fract(f);
+          float hh=h1(id+fl*31.7);
+          float z=fract(hh*9.1+uTime*(0.10+hh*0.25)*(0.25+uWarp*1.6));
+          float rad=pow(z,2.2)*1.9;
+          float len=0.004+uWarp*0.30*z*z;
+          float inStreak=smoothstep(rad-len,rad,r)*(1.0-step(rad,r));
+          float w=1.0-smoothstep(0.0,0.10+0.12*(1.0-uWarp),abs(fr-0.5));
+          float b=inStreak*w*smoothstep(0.0,0.25,z)*step(0.55,hh+0.25*uWarp);
+          col+=b*mix(vec3(0.55,0.75,1.0),vec3(1.0),hh)*(1.4+fl*0.3);
+        }
+        col+=vec3(0.35,0.55,1.0)*exp(-r*7.0)*(0.4+uWarp*0.9);
+        // scanlines + vignette + frame glow
+        col*=0.9+0.1*sin(vUv.y*600.0+uTime*4.0);
+        vec2 e=abs(vUv-0.5)*2.0; float vig=smoothstep(1.05,0.6,max(e.x,e.y)); col*=vig;
+        gl_FragColor=vec4(col,1.0);
+      }`
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(15, 7.4), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.5 })); wall.position.set(0, 3.7, -ROOM_R - 0.02); wg.add(wall);   // one-sided: closes the window from inside only
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(WARP.w, WARP.h), wmat); scr.position.set(0, WARP.y, WARP.z); wg.add(scr);
+  const wframe = new THREE.Mesh(new THREE.PlaneGeometry(WARP.w + 0.35, WARP.h + 0.35), M.metalDark); wframe.position.set(0, WARP.y, WARP.z - 0.03); wg.add(wframe);
+  const wtop = new THREE.Mesh(new THREE.BoxGeometry(WARP.w + 0.4, 0.07, 0.12), glow(0x59d8ff)); wtop.position.set(0, WARP.y + WARP.h / 2 + 0.2, WARP.z); wg.add(wtop);
+  for (const sx of [-1, 1]) { const pill = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.6, 0.1), glow(sx < 0 ? 0xff9c3a : 0xcc99ff)); pill.position.set(sx * 6.75, 3.6, -ROOM_R + 0.2); wg.add(pill); }
+  bridgeAnim.warpGroup = wg;
+  // soft interior fill so the window wall and dome base read
+  const fillA = new THREE.PointLight(0xff9c3a, 9, 20, 1.6); fillA.position.set(0, 2.4, -9); room.add(fillA);
+}
+function updateBridge(dt, t) {
+  const A = bridgeAnim;
+  A.chase.offset.x = (t * 0.02) % 1; A.sweep.rotation.z = -t * 0.9;
+  A.globe.rotation.y = t * 0.35; const a = t * 0.8; A.marker.position.set(Math.cos(a) * 0.62, 1.35 + Math.sin(a) * Math.sin(0.5) * 0.62 * -1, Math.sin(a) * 0.62 * Math.cos(0.5));
+  if (!LOW) { A.navT += dt; if (A.navT > 0.1) { A.navT = 0; const x = A.nav; x.fillStyle = '#010a14'; x.fillRect(0, 0, 256, 128);
+    x.strokeStyle = '#1d5d86'; x.lineWidth = 1; for (const r of [20, 40, 58]) { x.beginPath(); x.arc(128, 64, r, 0, 6.283); x.stroke(); }
+    const ang = t * 1.4; x.strokeStyle = '#59d8ff'; x.beginPath(); x.moveTo(128, 64); x.lineTo(128 + Math.cos(ang) * 58, 64 + Math.sin(ang) * 58); x.stroke();
+    x.fillStyle = '#ffcc66'; x.beginPath(); x.arc(128, 64, 3, 0, 6.283); x.fill(); x.fillStyle = '#7fb4ff'; x.font = '10px monospace'; x.fillText('HELM · ORBIT', 6, 12); x.fillText(('00' + ((t * 3.1) % 360 | 0)).slice(-3) + '°', 214, 120);
+    for (let i = 0; i < 5; i++) { const aa = i * 1.7 + t * 0.12 * (i + 1) * 0.3, rr2 = 18 + i * 8; x.fillStyle = '#38f28a'; x.fillRect(128 + Math.cos(aa) * rr2 - 1.5, 64 + Math.sin(aa) * rr2 - 1.5, 3, 3); }
+    A.navTex.needsUpdate = true; } }
+}
+
+let frontMode = new URLSearchParams(location.search).get('front') === 'warp' ? 'warp' : 'earth';   // default on open: the Earth/space window
+function setFront(mode) { frontMode = mode === 'warp' ? 'warp' : 'earth'; bridgeAnim.warpGroup.visible = frontMode === 'warp'; if (typeof syncBtns === 'function') syncBtns(); }
+function toggleFront() { setFront(frontMode === 'warp' ? 'earth' : 'warp'); }
+setTimeout(() => setFront(frontMode), 0);
+//@@END interior
+/* ---------- department layout ---------- */
+const deg = THREE.MathUtils.degToRad;
+const PERIM = MODE === 'business'
+  ? { furbaby: [-50, -168], growth: [48, 95], directories: [110, 138], trading: [150, 178], other: [180, 180] }
+  : { science: [-48, -95], engineering: [48, 95], comms: [-112, -167], tactical: [117, 162], personnel: [180, 180] };
+const STATION_R = 9.25;
+function perimPos(thetaDeg) { const t = deg(thetaDeg); return new THREE.Vector3(Math.sin(t) * STATION_R, PLAT_H, -Math.cos(t) * STATION_R); }
+const CMD_SPOTS = [new THREE.Vector3(-1.9, 0, -4.4), new THREE.Vector3(1.9, 0, -4.4), new THREE.Vector3(-2.7, 0, 1.4), new THREE.Vector3(2.7, 0, 1.4), new THREE.Vector3(0, 0, -5.6)];
+function commandPositions(n) {
+  const spots = CMD_SPOTS.map(v => v.clone());
+  if (n <= spots.length) return spots;
+  for (const ang of [35, -35, 70, -70, 110, -110, 145, -145, 180, 20, -20]) {
+    if (spots.length >= n) break;
+    const t = deg(ang), r = 3.55;
+    spots.push(new THREE.Vector3(Math.sin(t) * r, 0, -Math.cos(t) * r));
+  }
+  while (spots.length < n) {
+    const i = spots.length, t = deg(i * (360 / Math.max(n, 8)));
+    spots.push(new THREE.Vector3(Math.sin(t) * 3.7, 0, -Math.cos(t) * 3.7));
+  }
+  return spots;
+}
+const byDept = {};
+BOTS.forEach(b => {
+  const dept = (b.dept === 'command' || PERIM[b.dept] || DEPTS[b.dept]) ? (b.dept || 'personnel') : 'personnel';
+  (byDept[dept] ||= []).push(b);
+});
+const layout = [];
+for (const [dept, list] of Object.entries(byDept)) {
+  if (dept === 'command' || !PERIM[dept]) {
+    const spots = commandPositions(list.length);
+    list.forEach((b, i) => layout.push({ bot: b, pos: spots[i].clone(), look: CAPTAIN_POS }));
+  } else {
+    let [a0, a1] = PERIM[dept];
+    if (list.length > 1 && a0 === a1) { a0 = a0 - 14; a1 = a1 + 14; }
+    list.forEach((b, i) => {
+      const t = list.length === 1 ? (a0 + a1) / 2 : a0 + (a1 - a0) * i / (list.length - 1);
+      const pos = perimPos(t);
+      if (list.length > 6 && i % 2) {
+        pos.x *= 8.2 / STATION_R;
+        pos.z *= 8.2 / STATION_R;
+      }
+      layout.push({ bot: b, pos, look: new THREE.Vector3(0, PLAT_H, 0), theta: t });
+    });
+  }
+}
+// department floor arcs + labels
+for (const [dept, [a0, a1]] of Object.entries(PERIM)) {
+  if (!byDept[dept]) continue; const d = DEPTS[dept] || { color: '#fff', name: dept };
+  const lo = Math.min(a0, a1) - 7, hi = Math.max(a0, a1) + 7;
+  const arc = new THREE.Mesh(new THREE.RingGeometry(10.55, 10.75, 64, 1, Math.PI / 2 - deg(hi), deg(hi - lo)), glow(d.color, 0.85));
+  arc.rotation.x = -Math.PI / 2; arc.position.y = PLAT_H + 0.012; room.add(arc);
+  const el = document.createElement('div'); el.className = 'deptlabel'; el.style.color = d.color; el.textContent = d.name.split(' / ')[0];
+  const lp = perimPos((a0 + a1) / 2).multiplyScalar(11.15 / STATION_R); lp.y = PLAT_H + 0.1;
+  const o = new CSS2DObject(el); o.position.copy(lp); room.add(o);
+}
+{ // command well label
+  const d = DEPTS.command || { color: '#ff9c3a', name: 'Command' };
+  const el = document.createElement('div'); el.className = 'deptlabel'; el.style.color = d.color; el.textContent = 'Command · Ops';
+  const o = new CSS2DObject(el); o.position.set(0, 0.05, -3.2); room.add(o);
+}
+
+/* ---------- stations ---------- */
+const EMBLEM = {
+  command: () => new THREE.OctahedronGeometry(0.16), engineering: () => new THREE.TorusGeometry(0.14, 0.035, 6, 16),
+  science: () => new THREE.IcosahedronGeometry(0.16), comms: () => new THREE.TorusKnotGeometry(0.1, 0.03, 48, 6),
+  tactical: () => new THREE.TetrahedronGeometry(0.18), personnel: () => new THREE.DodecahedronGeometry(0.15)
+};
+EMBLEM.furbaby = EMBLEM.comms; EMBLEM.growth = EMBLEM.science; EMBLEM.directories = EMBLEM.engineering; EMBLEM.trading = EMBLEM.tactical; EMBLEM.other = EMBLEM.personnel;
+const stations = []; const topTexCache = {};
+let bubbleMode = 'auto'; let hovered = null; const BUBBLE_LABEL = { auto: '💬 Bubbles: near', all: '💬 Bubbles: all', off: '💬 Bubbles: off' };
+layout.forEach(({ bot, pos, look }, idx) => {
+  const d = DEPTS[bot.dept] || { color: '#9fb4ff', name: bot.dept };
+  const col = new THREE.Color(d.color), st = stOf(bot), sc = new THREE.Color(STATUS[st].color);
+  const g = new THREE.Group(); g.position.copy(pos); g.lookAt(look.x, pos.y, look.z); room.add(g);
+  const parts = [];
+  // pedestal & desk
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.9, 0.55), M.metal); ped.position.set(0, 0.45, -0.1); g.add(ped); parts.push(ped);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.75), M.metalDark); desk.position.set(0, 0.98, 0.05); desk.rotation.x = 0.42; g.add(desk); parts.push(desk);
+  const tex = topTexCache[bot.dept] ||= consoleTopTexture(d.color, idx);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.62), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xbbbbbb }));
+  top.position.set(0, 1.025, 0.07); top.rotation.x = -Math.PI / 2 + 0.42; g.add(top); parts.push(top);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(1.27, 0.035, 0.57), glow(col)); trim.position.set(0, 0.06, -0.1); g.add(trim);
+  // rear display (animated canvas)
+  const dc = document.createElement('canvas'); dc.width = 512; dc.height = 256; const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.68), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false })); disp.position.set(0, 1.78, -0.32); g.add(disp); parts.push(disp);
+  const dframe = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.78, 0.06), M.metalDark); dframe.position.set(0, 1.78, -0.36); g.add(dframe); parts.push(dframe);
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.06), M.metalDark); stem.position.set(0, 1.2, -0.36); g.add(stem);
+  // blinking lights along the desk edge
+  const blinks = [];
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.04), glow(new THREE.Color(LC[(i + idx) % LC.length])));
+    m.position.set(-0.56 + i * 0.14, 0.84, 0.43); g.add(m); blinks.push({ m, next: Math.random() * 2, on: true, base: m.material.color.clone() });
+  }
+  // status light + floor ring
+  const sl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), glow(sc)); sl.position.set(0.62, 2.22, -0.33); g.add(sl);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.05, 48), glow(sc, 0.55)); ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.015, 0.05); g.add(ring);
+  // hologram: projector, beam, figure, emblem
+  const holo = new THREE.Group(); holo.position.set(-0.45, 1.12, 0.12); g.add(holo);
+  const proj = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.05, 16), glow(col)); holo.add(proj);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.06, 0.9, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  beam.position.y = 0.47; holo.add(beam);
+  const fig = new THREE.Group(); fig.position.y = 0.5; holo.add(fig);
+  const hm = holoMat(col.clone().multiplyScalar(0.7));
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.2, 4, 10), hm); body.position.y = 0.05; fig.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), hm); head.position.y = 0.31; fig.add(head);
+  const wire = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.25, toneMapped: false })); wire.position.y = 0.16; fig.add(wire);
+  const emblem = new THREE.Mesh((EMBLEM[bot.dept] || EMBLEM.personnel)(), new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false }));
+  emblem.scale.setScalar(0.55); fig.add(emblem);
+  [body, head].forEach(m => parts.push(m));
+  parts.forEach(m => { m.userData.botId = bot.id; clickables.push(m); });
+  // labels
+  const plate = document.createElement('div'); plate.className = 'plate' + (st === 'blocked' ? ' blocked' : ''); plate.style.setProperty('--c', d.color);
+  plate.innerHTML = plateHtml(bot, st);
+  plate.addEventListener('click', e => { e.stopPropagation(); focusBot(bot.id); });
+  const plateObj = new CSS2DObject(plate); plateObj.position.set(0, 2.42, -0.3); g.add(plateObj);
+  const bub = document.createElement('div'); bub.className = 'bubble'; bub.style.setProperty('--c', STATUS[st].color);
+  const line = (bot.work && bot.verified !== false ? (isStale(bot) ? '[last known ' + daysWords(ageDaysOf(bot)) + '] ' : '') + bot.work : 'Status not yet reported.');
+  bub.textContent = line.length > 92 ? line.slice(0, 89).trimEnd() + '…' : line;
+  bub.addEventListener('click', e => { e.stopPropagation(); focusBot(bot.id); });
+  const bubObj = new CSS2DObject(bub); bubObj.position.set(0, 2.95, -0.3); g.add(bubObj);
+  stations.push({ bot, g, st, sl, ring, holo, fig, emblem, beam, blinks, plate, bub, plateObj, bubObj, dc, dtex, col: d.color, phase: Math.random() * 6.28 });
+});
+
+function refreshPlates() { for (const s of stations) s.plate.innerHTML = plateHtml(s.bot, s.st); }
+function drawDisplay(s, t) {
+  const x = s.dc.getContext('2d'), b = s.bot, sc = STATUS[s.st].color;
+  x.fillStyle = '#010409'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = s.col; rr(x, 0, 0, 24, 256, 0); rr(x, 0, 0, 512, 46, 0);
+  x.fillStyle = '#000'; x.font = 'bold 30px sans-serif'; x.fillText(b.name.toUpperCase(), 36, 34);
+  x.fillStyle = sc; rr(x, 36, 62, 150, 34, 17); x.fillStyle = '#000'; x.font = 'bold 18px sans-serif'; x.fillText(STATUS[s.st].label.toUpperCase().slice(0, 14), 48, 85);
+  // animated bars
+  for (let i = 0; i < 14; i++) {
+    const h = 20 + 60 * (0.5 + 0.5 * Math.sin(t * (1.2 + i * 0.13) + i * 1.7 + s.phase)) * (s.st === 'idle' ? 0.3 : 1);
+    x.fillStyle = LC[i % LC.length]; x.fillRect(206 + i * 21, 150 - h, 15, h);
+  }
+  // waveform
+  x.strokeStyle = s.col; x.lineWidth = 3; x.beginPath();
+  for (let i = 0; i <= 460; i += 6) { const yy = 205 + Math.sin(i * 0.04 + t * 3 + s.phase) * 16 * Math.sin(t * 0.7 + i * 0.01); i ? x.lineTo(36 + i, yy) : x.moveTo(36, yy); }
+  x.stroke();
+  x.fillStyle = '#6f86ab'; x.font = '16px monospace'; x.fillText(('0000' + ((t * 60 + s.phase * 999) | 0)).slice(-5) + ' · ' + (DEPTS[b.dept]?.name || '').toUpperCase().slice(0, 18), 36, 128);
+  s.dtex.needsUpdate = true;
+}
+
+/* ---------- HUD: roster, ticker, condition ---------- */
+let rosterTab = 'inbox', query = '';
+const TABS = [['inbox', 'Inbox'], ['crew', 'Crew'], ['routines', 'Routines'], ['changes', 'Changes'], ['knowledge', 'Knowledge']];
+const matchQ = b => { if (!query) return true; const q = query.toLowerCase(); return [b.name, b.role, b.work, b.waitingOn, b.deptOrig, b.business].some(v => v && String(v).toLowerCase().includes(q)); };
+const groupKeys = () => [...Object.keys(DEPTS), ...Object.keys(byDept).filter(k => !DEPTS[k])];
+const orderedBots = () => groupKeys().flatMap(k => (byDept[k] || [])).filter(matchQ);
+const visibleList = () => rosterTab === 'inbox' ? inboxBots().filter(matchQ) : orderedBots();
+const statusLbl = st => STATUS[st].label.replace(' on Derek', '');
+function crewRow(b) {
+  const st = stOf(b), a = ageDaysOf(b);
+  return `<div class="crew" data-id="${esc(b.id)}"><span class="dot s-${st}"></span><span class="nm">${esc(b.name)}</span>${isStale(b) ? `<span class="stl" title="${esc(freshText(b))}">⏱${ageShort(a)}</span>` : ''}<span class="st">${statusLbl(st)}</span><button class="pinb${isPinned(b.id) ? ' on' : ''}" data-pin="${esc(b.id)}" title="${isPinned(b.id) ? 'Unpin' : 'Pin'} (P)">${isPinned(b.id) ? '★' : '☆'}</button></div>`;
+}
+function clusterTag(b) { const c = (DATA.askClusters || []).find(c => (c.botIds || []).includes(b.id)); return c ? `<span class="rtag" title="${esc(c.bots.length)} bots share this ask">shared · ${esc(c.label)}</span>` : ''; }
+function inboxItem(b, dismissed) {
+  const st = stOf(b), a = ageDaysOf(b), url = agentChatUrl(b), sug = suggestedLoop(b);
+  const acts = dismissed
+    ? `<button type="button" class="mini" data-restore="${esc(b.id)}">Restore</button>`
+    : `${url ? `<a class="mini" href="${esc(url)}" data-agent-id="${esc(b.agentId)}" data-bot-id="${esc(b.id)}" target="_blank" rel="noopener">Open chat</a>` : ''}<button type="button" class="mini" data-loop="${esc(b.id)}" title="${esc(loopNoteFor(b, sug))}">Copy loop-in</button><button type="button" class="mini dis" data-dismiss="${esc(b.id)}">Dismiss</button>${clusterTag(b)}`;
+  return `<div class="ib${dismissed ? ' dim' : ''}" data-id="${esc(b.id)}"><div class="ibh"><span class="dot s-${st}"></span><b>${esc(b.name)}</b><span class="age" title="Waiting at least since this bot's last report">${a === null ? 'age unknown' : (isStale(b) ? 'last known · ' : '≥ ') + esc(ageShort(a))}</span></div>
+    <div class="ibt">${esc(b.waitingOn)}</div>
+    <div class="ibb">${acts}</div>
+    ${!dismissed && sug.length ? `<div class="lp">Suggested loop-in: ${esc(mentionList(sug))}</div>` : ''}</div>`;
+}
+const HLBL = { stalled: 'Stalled', ok: 'On schedule', unverified: 'Unverified', disabled: 'Disabled', 'never-run': 'Never run' };
+function routineItem(r) {
+  const bot = BOTS.find(b => b.id === r.botId);
+  return `<div class="ib" data-id="${esc(r.botId)}"><div class="ibh"><b>${esc(r.bot)}</b><span style="color:var(--dim)">· ${esc(r.name)}</span><span class="hchip h-${esc(r.health)}">${esc(HLBL[r.health] || r.health)}</span></div>
+    <div class="ibt">${esc(r.schedule)}<br>Last run: ${esc(r.lastRunLabel)}${r.runsLogged ? ` · ${r.okRuns}/${r.runsLogged} logged runs ok` : ''}${r.health === 'stalled' && r.ageDays != null ? ` · <span style="color:var(--blocked)">${Math.round(r.ageDays)} days ago</span>` : ''}</div>
+    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}<div class="note">Source: ${esc(r.source)}</div></div>`;
+}
+/* ---------- Combined copy: Local Orchestrator knowledge (display-only; no secrets, no network) ---------- */
+const KN = window.KNOWLEDGE || null;
+let knQuery = '';
+const knBrainName = key => { const id = key.startsWith('brain.') ? key.slice(6) : null; const b = id && BOTS.find(x => x.id === id); return id ? (b ? b.name : id) : 'Fleet (shared)'; };
+const KN_LBL = { name: 'Name', role: 'Role', status: 'Status', work: 'Work', waitingOn: 'Waiting on', lastUpdated: 'Last report', source: 'Source' };
+const knFlat = v => v == null ? '' : typeof v === 'object' ? Object.entries(v).map(([k, x]) => (KN_LBL[k] || k) + ': ' + (typeof x === 'object' ? JSON.stringify(x) : x)).join('\n') : String(v);
+const knHas = (low, t) => new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(low);
+function knSearch(q) {
+  if (!KN) return [];
+  const terms = q.toLowerCase().split(/[^a-z0-9@.'-]+/).filter(t => t.length > 1);
+  if (!terms.length) return [];
+  const out = [];
+  for (const r of KN.records) {
+    const fields = r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? Object.entries(r.value) : [['value', r.value]];
+    let score = 0; const hits = [];
+    for (const [f, v] of fields) {
+      const txt = (typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')); const low = txt.toLowerCase();
+      const n = terms.filter(t => knHas(low, t)).length;
+      if (n) { score += n * (f === 'name' ? 3 : f === 'waitingOn' || f === 'work' ? 2 : 1); hits.push([f, txt]); }
+    }
+    if (score) out.push({ r, score, hits, all: terms.every(t => fields.some(([, v]) => knHas(String(typeof v === 'object' ? JSON.stringify(v) : v ?? '').toLowerCase(), t))) });
+  }
+  const full = out.filter(x => x.all);
+  return (full.length ? full : out).sort((a, b) => (b.all - a.all) || (b.score - a.score)).slice(0, 12).map(x => ({ ...x, terms }));
+}
+const knMark = (txt, terms) => { let h = esc(txt.length > 260 ? txt.slice(0, 257) + '…' : txt); for (const t of terms) { const re = new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'); h = h.replace(re, '<mark>$1</mark>'); } return h; };
+function knResultsHtml() {
+  if (!knQuery.trim()) return `<div class="note">Type a question or a few words, e.g. <i>Telegram intro</i>, <i>ad spend</i>, <i>customizer</i>. Matching is plain text over the shared records below.</div>`;
+  const res = knSearch(knQuery);
+  if (!res.length) return `<div class="note">No shared record matches “${esc(knQuery)}”.</div>`;
+  return `<div class="note">${res.length} matching record${res.length === 1 ? '' : 's'} in this copy's shared record:</div>` + res.map(({ r, hits, terms, all }) => `<div class="kn-box"><div><b>${esc(knBrainName(r.key))}</b> <span class="kn-mono">${esc(r.key)}</span>${all ? '' : ' <span class="kn-chip no">partial</span>'}</div>${hits.map(([f, t]) => `<div><span class="k">${esc(KN_LBL[f] || f)}</span> ${knMark(t, terms)}</div>`).join('')}</div>`).join('');
+}
+function knowledgeHtml() {
+  if (!KN) return '<div class="note">knowledge.js is missing next to index.html, so there is no shared record to show. Rebuild it on the box with <code>python3 knowledge/build_knowledge.py</code>.</div>';
+  const rels = KN.releases || [], recs = KN.records || [], ps = KN.peerSync || {};
+  let h = `<div class="kn-box"><b style="color:var(--edge)">Combined test copy.</b> This panel shows the Local Orchestrator's signed crew registry and its encrypted shared record, exported for display only. It cannot message, post, approve, or change any bot. Anything that needs Derek's OK still stays in the <b>Inbox</b>.</div>`;
+  h += `<div class="kn-h">Ask the shared record</div><div class="kn-q"><input id="knq" type="search" placeholder="Search this copy's shared record…" autocomplete="off" spellcheck="false" value="${esc(knQuery)}" aria-label="Search the shared record"></div>`;
+  h += `<div class="note">Text search of this copy's shared record only. Not a live model: no Ollama, Qdrant, or chat is connected.</div><div id="knres">${knResultsHtml()}</div>`;
+  h += `<details class="kn-d" open><summary>Signed brains (${rels.length})</summary>`;
+  h += `<div class="note">Publisher namespace <b>${esc(KN.trust.namespace)}</b>, trust fingerprint <span class="kn-mono">${esc(KN.trust.fingerprint.slice(0, 16))}…</span>. Each bot is <b>registered and signed</b> as a generic webhook descriptor. <b>None are connected</b>: no endpoint or credential is bound.</div>`;
+  h += rels.map(r => `<div class="kn-row" title="${esc(r.ref)}\nsha256 ${esc(r.digest)}"><span class="nm">${esc(r.name || r.botId)}<br><span class="kn-mono">${esc(r.ref)} · sha256 ${esc(r.digest.slice(0, 12))}…</span></span><span class="kn-chip ok">signed</span><span class="kn-chip no">not connected</span></div>`).join('');
+  h += `</details><details class="kn-d"><summary>Shared knowledge (${recs.length} records)</summary>`;
+  h += `<div class="note">Encrypted group state (AES-256-GCM) written from status.json of ${esc(etStr(KN.statusGeneratedAt))}. Peer sync check: snapshot exported from ${esc(ps.from)} and imported into ${esc(ps.to)}: ${esc(ps.firstImport?.added)} records added, ${esc((ps.firstImport?.conflicts || []).length)} conflicts; repeat import added ${esc(ps.repeatImport?.added)}; ${esc(ps.recordsCompared)} records compared, ${esc((ps.mismatches || []).length)} mismatches.</div>`;
+  h += recs.map(r => `<div class="kn-box"><div><b>${esc(knBrainName(r.key))}</b> <span class="kn-mono">${esc(r.key)}</span> <span class="kn-chip ${r.state === 'present' ? 'ok' : 'no'}">${esc(r.state)}</span></div><div style="white-space:pre-wrap">${esc(knFlat(r.value))}</div></div>`).join('');
+  h += `</details><div class="note">Exported ${esc(etStr(KN.builtAt))} by ${esc(KN.engine)}. The page reads this export; it cannot run the Node engine itself.</div>`;
+  return h;
+}
+function wireKnowledge(body) {
+  const q = body.querySelector('#knq'); if (!q) return;
+  q.addEventListener('input', () => { knQuery = q.value; const r = body.querySelector('#knres'); if (r) r.innerHTML = knResultsHtml(); });
+  q.addEventListener('keydown', e => e.stopPropagation());
+}
+function renderRoster() {
+  const nIn = inboxBots().length, stalled = (DATA.routines || []).filter(r => r.health === 'stalled').length;
+  if (typeof phoneBarRender === 'function' && PHONE) phoneBarRender();
+  const nCh = DATA.changelog && DATA.changelog.available ? DATA.changelog.items.length : 0;
+  document.getElementById('rtabs').innerHTML = TABS.map(([k, l], i) => `<button type="button" data-tab="${k}" class="${rosterTab === k ? 'on' : ''}" title="${l} (${i + 1})">${l}${k === 'inbox' && nIn ? `<span class="n">${nIn}</span>` : ''}${k === 'routines' && stalled ? `<span class="n red">${stalled}</span>` : ''}${k === 'changes' && nCh ? `<span class="n">${nCh}</span>` : ''}</button>`).join('');
+  const gb = document.getElementById('groupBtn');
+  gb.style.display = BIZ_OK ? '' : 'none'; gb.textContent = MODE === 'business' ? 'By business' : 'By dept';
+  gb.title = 'Group stations by department or business (G). Click to switch.';
+  let html = '';
+  if (rosterTab === 'inbox') {
+    const items = inboxBots().filter(matchQ);
+    const gone = dismissedInboxBots().filter(matchQ);
+    if (!query) html += `<div class="ib-bar"><div class="note">Waiting on you, oldest first. “≥ Nd” means waiting at least since that bot's last report, as of the status snapshot.</div>${inboxBots().length ? `<button type="button" class="mini dis" data-clear-inbox>Clear all</button>` : ''}</div>`;
+    if (!query) for (const c of (DATA.askClusters || [])) {
+      const open = (c.botIds || []).map(id => BOTS.find(b => b.id === id)).filter(b => b && hasAsk(b) && !isDismissed(b));
+      if (open.length < 2) continue;
+      html += `<div class="note"><b style="color:var(--waiting)">${open.length} bots</b> share one ask: ${esc(c.label)} (${esc(open.map(b => b.name).join(', '))}).</div>`;
+    }
+    if (dismissedInboxBots().length) {
+      const openSec = !items.length || !!document.querySelector('#inbox-dismissed[open]');
+      html += `<details id="inbox-dismissed"${openSec ? ' open' : ''}><summary>Dismissed (${dismissedInboxBots().length})</summary>`;
+      html += `<div class="ib-bar"><span class="note">Hidden only on this device. The bots' reports are unchanged.</span><button type="button" class="mini" data-restore-all>Restore all</button></div>`;
+      html += gone.map(b => inboxItem(b, true)).join('') || (query ? `<div class="note">No dismissed matches.</div>` : '');
+      html += `</details>`;
+    }
+    html += items.map(b => inboxItem(b, false)).join('') || `<div class="note">${query ? 'No matches.' : 'Nothing is waiting on you.'}</div>`;
+  } else if (rosterTab === 'knowledge') {
+    html += knowledgeHtml();
+  } else if (rosterTab === 'crew') {
+    const pinned = PINS.map(id => BOTS.find(b => b.id === id)).filter(b => b && matchQ(b));
+    if (pinned.length) html += `<h4 class="pin" style="background:#fff">★ Pinned</h4>` + pinned.map(crewRow).join('');
+    for (const k of groupKeys()) {
+      const list = (byDept[k] || []).filter(matchQ); if (!list.length) continue; const d = DEPTS[k] || { name: k, color: '#9fb4ff' };
+      html += `<h4 style="background:${d.color}">${esc(d.name)}</h4>` + list.map(crewRow).join('');
+    }
+    if (!html) html = '<div class="note">No matches.</div>';
+  } else if (rosterTab === 'routines') {
+    if (!DATA.routines) html = '<div class="note">This status file has no routine data. Re-run update.py on the box.</div>';
+    else {
+      const q = query.toLowerCase();
+      const list = DATA.routines.filter(r => !q || (r.bot + ' ' + r.name).toLowerCase().includes(q));
+      html += list.map(routineItem).join('') || '<div class="note">No matches.</div>';
+      if (!q && (DATA.routinesNoData || []).length) html += `<div class="note"><b>No readable routine data:</b> ${esc(DATA.routinesNoData.join(', '))}. That means unknown, not “no routines”. ${esc(DATA.routinesNote || '')}</div>`;
+    }
+  } else {
+    const c = DATA.changelog;
+    if (!c) html = '<div class="note">This status file has no change log. Re-run update.py on the box.</div>';
+    else if (!c.available) html = `<div class="note">${esc(c.note || 'No earlier snapshot to compare against yet.')}</div>`;
+    else {
+      html += `<div class="note"><b>Since ${esc(c.sinceLabel)}</b> (${esc(c.hoursBack)} h before the current snapshot).${c.note ? ' ' + esc(c.note) : ''}</div>`;
+      html += c.items.map(i => `<div class="chg k-${esc(i.kind)}">${esc(i.text)}</div>`).join('') || '<div class="note">No roster, status, or ask changes in that window.</div>';
+    }
+  }
+  if (PHONE) html = snapNote() + html;
+  const body = document.getElementById('rbody'); const keep = body.scrollTop; body.innerHTML = html; body.scrollTop = keep;
+  const sn = document.getElementById('snapnote'); if (sn) sn.onclick = () => window.__openSettings && window.__openSettings();
+  document.querySelectorAll('#rtabs button').forEach(el => el.onclick = () => setTab(el.dataset.tab));
+  body.querySelectorAll('[data-id]').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('a,button')) return;
+    focusBot(el.dataset.id); if (isMobile && !PHONE) document.getElementById('roster').classList.add('hidden');
+  }));
+  body.querySelectorAll('a.mini').forEach(a => a.addEventListener('click', e => e.stopPropagation()));
+  body.querySelectorAll('[data-pin]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); togglePin(el.dataset.pin); }));
+  body.querySelectorAll('[data-loop]').forEach(el => el.addEventListener('click', async e => {
+    e.stopPropagation(); const b = BOTS.find(x => x.id === el.dataset.loop); if (!b) return;
+    const ok = await copyText(loopNoteFor(b, suggestedLoop(b)));
+    el.textContent = ok ? 'Copied ✓' : 'Copy failed'; el.classList.toggle('done', ok); setTimeout(() => { el.textContent = 'Copy loop-in'; el.classList.remove('done'); }, 1600);
+  }));
+  body.querySelectorAll('[data-dismiss]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); const b = BOTS.find(x => x.id === el.dataset.dismiss); if (b) dismissAsk(b); }));
+  body.querySelectorAll('[data-restore]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); const b = BOTS.find(x => x.id === el.dataset.restore); if (b) restoreAsk(b); }));
+  const clr = body.querySelector('[data-clear-inbox]'); if (clr) clr.addEventListener('click', e => { e.stopPropagation(); clearInbox(); });
+  const ral = body.querySelector('[data-restore-all]'); if (ral) ral.addEventListener('click', e => { e.stopPropagation(); restoreInbox(); });
+  if (selected) body.querySelectorAll('[data-id]').forEach(el => el.classList.toggle('sel', el.dataset.id === selected));
+  if (rosterTab === 'knowledge') wireKnowledge(body);
+  document.getElementById('rsearchrow').style.display = rosterTab === 'knowledge' ? 'none' : '';
+  renderCondition();
+}
+function setTab(k) { rosterTab = k; document.getElementById('roster').classList.remove('hidden'); renderRoster(); }
+function togglePin(id) {
+  PINS = isPinned(id) ? PINS.filter(x => x !== id) : [...PINS, id];
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(PINS)); } catch (e) {}
+  refreshPlates(); renderRoster();
+  if (selected === id) { const s = stations.find(s => s.bot.id === id); if (s) showBot(s.bot); }
+}
+function setGroup(mode) { try { localStorage.setItem('io-ccx-group', mode); } catch (e) {} const u = new URL(location.href); u.searchParams.delete('group'); location.href = u.toString(); }
+document.getElementById('groupBtn').onclick = () => setGroup(MODE === 'business' ? 'dept' : 'business');
+const searchEl = document.getElementById('rsearch');
+searchEl.addEventListener('input', () => { query = searchEl.value.trim(); renderRoster(); });
+function focusSearch() { document.getElementById('roster').classList.remove('hidden'); searchEl.focus(); searchEl.select(); }
+
+const sorted = [...BOTS].sort((a, b) => (new Date(b.lastUpdated || 0)) - (new Date(a.lastUpdated || 0)));
+tick.items = sorted.map(b => ({ name: b.name, text: (b.work || 'Status not yet reported.') + (isStale(b) ? '  [last known, ' + daysWords(ageDaysOf(b)) + ']' : ''), color: DEPTS[b.dept]?.color || '#fff' }));
+document.getElementById('track').innerHTML = sorted.map(b => `<span class="item"><b style="color:${DEPTS[b.dept]?.color || '#fff'}">${esc(b.name.toUpperCase())}</b> · ${esc(b.work || 'Status not yet reported.')} <span style="color:${isStale(b) ? '#ffb627' : '#7f93b5'}">(${esc(b.lastUpdated ? freshText(b).toLowerCase() : 'time n/a')})</span></span>`).join('');
+const counts = { active: 0, waiting: 0, idle: 0, blocked: 0, unknown: 0, inactive: 0 }; BOTS.forEach(b => counts[stOf(b)]++);
+const redAlert = counts.blocked > 0;
+function renderCondition() {
+  const needN = inboxBots().length;
+  const condEl = document.getElementById('cond'), condV = document.getElementById('condv');
+  if (redAlert) { condEl.className = 'lc-block red'; condV.textContent = `RED ALERT · ${counts.blocked} blocked`; document.body.classList.add('redalert'); }
+  else if (needN) { condEl.className = 'lc-block yellow'; condV.textContent = `Yellow · ${needN} need you`; document.body.classList.remove('redalert'); }
+  else if (counts.unknown) { condEl.className = 'lc-block standby'; condV.textContent = `Standby · ${counts.unknown} unknown`; document.body.classList.remove('redalert'); }
+  else { condEl.className = 'lc-block green'; condV.textContent = 'Green · all clear'; document.body.classList.remove('redalert'); }
+}
+renderCondition();
+document.getElementById('asofv').textContent = etStr(DATA.generatedAt);
+{ const h = (NOW_MS - new Date(DATA.generatedAt)) / 36e5, el = document.getElementById('asofv');
+  if (!isNaN(h) && h > 36) { el.textContent += ' · snapshot ' + Math.round(h / 24) + ' d old'; el.classList.add('old'); } }
+
+/* ---------- panel ---------- */
+const panel = document.getElementById('panel');
+let selected = null;
+function agentChatUrl(b) {
+  const id = (b && b.agentId) || '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  return 'grokbot://app/v1/agent?id=' + encodeURIComponent(id);
+}
+function chatAnchor(b, label, extraClass) {
+  const url = agentChatUrl(b);
+  if (!url) return `<span class="chat-btn disabled" aria-disabled="true">${esc(label)}</span>`;
+  return `<a class="chat-btn${extraClass ? ' ' + extraClass : ''}" href="${esc(url)}" data-agent-id="${esc(b.agentId)}" data-bot-id="${esc(b.id)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+}
+function mentionList(bots) {
+  const names = bots.map(b => '@' + b.name);
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return names[0] + ' and ' + names[1];
+  return names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+}
+function handoffText(host, picked) { return loopNoteFor(host, picked); }
+async function copyText(text) {
+  if (window.AndroidBridge && window.AndroidBridge.copy) { try { window.AndroidBridge.copy(text); return true; } catch (e) {} }
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    try { return document.execCommand('copy'); } finally { ta.remove(); }
+  }
+}
+function openPanel(html, after) {
+  panel.innerHTML = html; panel.classList.add('open'); document.body.classList.add('panelopen');
+  const x = panel.querySelector('.x'); if (x) x.onclick = () => { closePanel(); resetView(); };
+  if (after) after(panel);
+}
+function closePanel() { panel.classList.remove('open'); document.body.classList.remove('panelopen'); selected = null; document.querySelectorAll('.crew.sel,.ib.sel').forEach(e => e.classList.remove('sel')); }
+function wireChatPanel(root, host) {
+  const picks = root.querySelector('#callPicks');
+  const note = root.querySelector('#handoffNote');
+  const copyBtn = root.querySelector('#copyHandoff');
+  const copied = root.querySelector('#copiedMsg');
+  const openSel = root.querySelector('#openSelected');
+  const selectedBots = () => {
+    if (!picks) return [];
+    return [...picks.querySelectorAll('.pick.on')].map(el => BOTS.find(b => b.id === el.dataset.id)).filter(Boolean);
+  };
+  const sync = () => {
+    const sel = selectedBots();
+    if (note) note.value = handoffText(host, sel);
+    if (openSel) {
+      const n = sel.filter(b => agentChatUrl(b)).length;
+      openSel.textContent = n ? `Open ${n} selected chat${n === 1 ? '' : 's'} in Grok Bot` : 'Open selected chats in Grok Bot';
+      openSel.classList.toggle('disabled', n === 0);
+      openSel.setAttribute('aria-disabled', n === 0 ? 'true' : 'false');
+    }
+  };
+  if (picks) picks.addEventListener('click', e => {
+    const el = e.target.closest('.pick'); if (!el || !picks.contains(el)) return;
+    el.classList.toggle('on'); el.setAttribute('aria-pressed', el.classList.contains('on') ? 'true' : 'false');
+    sync();
+  });
+  if (copyBtn) copyBtn.addEventListener('click', async () => {
+    const text = (note && note.value) || '';
+    const ok = await copyText(text);
+    if (copied) copied.textContent = ok ? 'Copied — paste it into the Grok Bot chat' : 'Copy failed — select the note and copy it yourself';
+  });
+  if (openSel) openSel.addEventListener('click', e => {
+    if (openSel.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+    const sel = selectedBots().filter(b => agentChatUrl(b));
+    // Open each as a real grokbot:// link without navigating this window away.
+    sel.forEach((b, i) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = agentChatUrl(b); a.target = '_blank'; a.rel = 'noopener';
+        a.setAttribute('data-agent-id', b.agentId);
+        document.body.appendChild(a); a.click(); a.remove();
+      }, i * 350);
+    });
+  });
+  sync();
+}
+function showBot(b) {
+  const d = DEPTS[b.dept] || { name: b.dept, color: '#9fb4ff' }, st = stOf(b), S = STATUS[st];
+  const work = b.work && b.verified !== false ? b.work : 'Status not yet reported.';
+  const others = BOTS.filter(o => o.id !== b.id);
+  const url = agentChatUrl(b);
+  const chatBlock = url
+    ? `${chatAnchor(b, 'Open chat in Grok Bot')}<div class="chat-note">Chat happens in the Grok Bot app, not in this window. This page cannot send or receive messages on its own.</div>`
+    : `<span class="chat-btn disabled" aria-disabled="true">Chat link unavailable</span><div class="chat-note">No Grok Bot id is on file for this station, so a chat link cannot be built.</div>`;
+  openPanel(`<div class="hdr"><div class="bar" style="background:${d.color}"></div><div><h2>${esc(b.name)}</h2><div class="dept">${esc(DEPT_TABLE[b.deptOrig]?.name || b.deptOrig || '')}${BIZ_TABLE[b.business] && b.business !== b.deptOrig ? ' · ' + esc(BIZ_TABLE[b.business].name) : ''}${b.station ? ' · ' + esc(b.station) : ''}</div></div><button class="pinbtn" title="Pin or unpin (P)">${isPinned(b.id) ? '★ Pinned' : '☆ Pin'}</button><button class="x" style="margin-left:0" aria-label="Close">✕</button></div>
+   <div class="sec"><span class="chip" style="color:${S.color}"><span class="dot" style="width:8px;height:8px"></span>${S.label}</span></div>
+   <div class="sec">${chatBlock}</div>
+   <div class="sec"><div class="lbl">Role</div><div class="val">${esc(b.role || '—')}</div></div>
+   <div class="sec"><div class="lbl">Current work</div><div class="val">${esc(work)}</div></div>
+   <div class="sec"><div class="lbl">Waiting on Derek${hasAsk(b) && ageDaysOf(b) !== null ? ` · at least ${esc(ageShort(ageDaysOf(b)))}` : ''}</div><div class="val">${esc(b.waitingOn || 'Nothing reported.')}</div></div>
+   <div class="sec"><div class="lbl">Last updated</div><div class="val">${esc(etStr(b.lastUpdated))}<span style="color:${isStale(b) ? '#ffb627' : '#7f93b5'}"> · ${esc(freshText(b))}</span></div></div>
+   <div class="sec"><div class="lbl">Call other bots in</div>
+     <div class="chat-note">${suggestedLoop(b).length ? 'Suggested teammates are pre-selected (edit them in config.json). ' : ''}Select teammates, copy the hand-off note, and paste it into ${esc(b.name)}'s chat in Grok Bot — bots can message teammates. You can also open another bot's chat directly.</div>
+     <div class="picks" id="callPicks">${others.map(o => `<button type="button" class="pick${(b.loopIn || []).includes(o.id) ? ' on' : ''}" data-id="${esc(o.id)}" aria-pressed="${(b.loopIn || []).includes(o.id) ? 'true' : 'false'}"><span class="dot s-${stOf(o)}"></span>${esc(o.name)}</button>`).join('')}</div>
+     <div class="chat-actions">
+       <textarea class="handoff" id="handoffNote" spellcheck="false"></textarea>
+       <div class="row-btns">
+         <button type="button" class="chat-btn secondary" id="copyHandoff">Copy hand-off note</button>
+         <button type="button" class="chat-btn secondary" id="openSelected" aria-disabled="true">Open selected chats in Grok Bot</button>
+       </div>
+       <div class="copied" id="copiedMsg"></div>
+     </div>
+   </div>
+   ${b.source ? `<div class="src">Source: ${esc(b.source)}</div>` : ''}`, root => { wireChatPanel(root, b); const pb = root.querySelector('.pinbtn'); if (pb) pb.onclick = () => togglePin(b.id); });
+}
+function openCaptain() {
+  closePanel(); flyTo(CAPTAIN_POS.clone().add(new THREE.Vector3(0, 3.2, 4.2)), CAPTAIN_POS.clone().add(new THREE.Vector3(0, 1, -2)));
+  const need = inboxBots();
+  const grok = BOTS.find(b => b.id === 'grokbot');
+  const needList = need.map(b => {
+    const link = agentChatUrl(b) ? ` <a class="wait-link" href="${esc(agentChatUrl(b))}" data-agent-id="${esc(b.agentId)}" data-bot-id="${esc(b.id)}" target="_blank" rel="noopener">Open chat</a>` : '';
+    return `<li><b>${esc(b.name)}</b>${ageDaysOf(b) !== null ? ' <span style="color:var(--waiting)">(≥ ' + esc(ageShort(ageDaysOf(b))) + ')</span>' : ''}: ${esc(b.waitingOn || '')}${link}</li>`;
+  }).join('') || '<li>Nothing right now.</li>';
+  openPanel(`<div class="hdr"><div class="bar" style="background:#fff"></div><div><h2>Captain ${esc((DATA.captain?.name || 'Derek'))}</h2><div class="dept">Bridge summary</div></div><button class="x" aria-label="Close">✕</button></div>
+   <div class="sec"><div class="val"><span style="color:var(--active)">● ${counts.active} active</span> &nbsp; <span style="color:var(--waiting)">● ${counts.waiting} waiting on you</span> &nbsp; <span style="color:var(--idle)">● ${counts.idle} idle</span> &nbsp; <span style="color:var(--blocked)">● ${counts.blocked} blocked</span> &nbsp; <span style="color:var(--unknown)">● ${counts.unknown} unknown</span> &nbsp; <span style="color:var(--inactive)">● ${counts.inactive} inactive</span></div></div>
+   ${grok && agentChatUrl(grok) ? `<div class="sec">${chatAnchor(grok, 'Open Grok Bot chat')}<div class="chat-note">Chat happens in the Grok Bot app, not in this window.</div></div>` : ''}
+   <div class="sec"><div class="lbl">Waiting on you</div><ul>${needList}</ul></div>
+   <div class="src">Statuses as of ${esc(etStr(DATA.generatedAt))}</div>`);
+}
+
+
+/* ---------- phone / Android shell ---------- */
+const PHONE = isMobile || qs.has('phone');
+let phoneView = qs.get('view') || 'inbox';
+function phoneBarRender() {
+  const nIn = inboxBots().length, stalled = (DATA.routines || []).filter(r => r.health === 'stalled').length;
+  const items = [['inbox', 'Inbox', '✉', nIn, ''], ['crew', 'Crew', '☰', 0, ''], ['routines', 'Routines', '⟳', stalled, 'red'], ['changes', 'Changes', '≡', 0, ''], ['knowledge', 'Knowledge', '✦', 0, ''], ['bridge', 'Bridge', '◎', 0, '']];
+  document.getElementById('phonebar').innerHTML = items.map(([k, l, ic, n, c]) => `<button type="button" data-pv="${k}" class="${phoneView === k ? 'on' : ''}"><span class="ic">${ic}</span><span>${l}${n ? `<span class="n ${c}">${n}</span>` : ''}</span></button>`).join('');
+  document.querySelectorAll('#phonebar button').forEach(b => b.onclick = () => phoneShow(b.dataset.pv));
+}
+function phoneShow(v) {
+  phoneView = v; const roster = document.getElementById('roster');
+  document.body.classList.toggle('bridgeview', v === 'bridge');
+  if (v === 'bridge') { roster.classList.add('hidden'); if (typeof resetView === 'function') resetView(); }
+  else { rosterTab = v; roster.classList.remove('hidden'); closePanel(); renderRoster(); }
+  phoneBarRender();
+}
+function initPhone() {
+  if (!PHONE) return;
+  document.body.classList.add('phone');
+  syncHudOffset();
+  phoneShow(['inbox', 'crew', 'routines', 'changes', 'knowledge', 'bridge'].includes(phoneView) ? phoneView : 'inbox');
+  window.__phoneBack = () => {
+    const st = document.getElementById('settings'); if (!st.hidden) { st.hidden = true; return true; }
+    if (!helpEl.hidden) { toggleHelp(false); return true; }
+    if (panel.classList.contains('open')) { closePanel(); if (phoneView === 'bridge') resetView(); return true; }
+    if (phoneView !== 'inbox') { phoneShow('inbox'); return true; }
+    return false;
+  };
+}
+function snapNote() {
+  const h = (NOW_MS - new Date(DATA.generatedAt)) / 36e5; if (isNaN(h)) return '';
+  const old = h > 36, d = h < 36 ? Math.round(h) + ' h' : Math.round(h / 24) + ' d';
+  const src = { bundled: 'bundled with this app', cached: 'saved on this phone', imported: 'imported file', remote: 'your data URL' }[DATA_INFO.kind] || DATA_INFO.kind;
+  return `<div class="snapnote${old ? ' old' : ''}" id="snapnote">Snapshot ${esc(etStr(DATA.generatedAt))} · ${d} old · from ${esc(src)}. Tap to refresh options.</div>`;
+}
+function initSettings() {
+  const st = document.getElementById('settings'), msg = document.getElementById('setMsg');
+  const open = () => {
+    const h = (NOW_MS - new Date(DATA.generatedAt)) / 864e5;
+    document.getElementById('setSource').textContent = `Snapshot ${etStr(DATA.generatedAt)} (${isNaN(h) ? '?' : (h < 1 ? 'under a day' : Math.round(h) + ' days') } old), from ${({ bundled: 'the copy bundled with this app', cached: 'a copy saved on this device', imported: 'a file you imported', remote: 'your data URL' })[DATA_INFO.kind] || DATA_INFO.kind}. ${DATA_INFO.note || ''}`;
+    document.getElementById('setUrl').value = LS.get(DATA_URL_KEY) || '';
+    msg.textContent = ''; msg.className = 'msg'; st.hidden = false;
+  };
+  window.__openSettings = open;
+  document.getElementById('gearBtn').onclick = open;
+  document.getElementById('setClose').onclick = () => { st.hidden = true; };
+  st.addEventListener('click', e => { if (e.target === st) st.hidden = true; });
+  document.getElementById('setSave').onclick = async () => {
+    const u = document.getElementById('setUrl').value.trim();
+    if (!u) { msg.className = 'msg bad'; msg.textContent = 'Enter an https address first, or use Clear.'; return; }
+    msg.className = 'msg'; msg.textContent = 'Fetching…';
+    const r = await fetchRemote(u, 10000);
+    if (!r.ok) { msg.className = 'msg bad'; msg.textContent = 'Could not load it: ' + r.error + '.'; return; }
+    LS.set(DATA_URL_KEY, u); LS.set(DATA_CACHE_KEY, JSON.stringify({ data: r.data, kind: 'remote', at: new Date().toISOString() }));
+    msg.textContent = 'Loaded. Reloading…'; setTimeout(() => location.reload(), 500);
+  };
+  document.getElementById('setClear').onclick = () => { LS.del(DATA_URL_KEY); LS.del(DATA_CACHE_KEY); msg.className = 'msg'; msg.textContent = 'Cleared. Reloading…'; setTimeout(() => location.reload(), 500); };
+  const file = document.getElementById('setFile');
+  document.getElementById('setImport').onclick = () => file.click();
+  file.onchange = () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const t = String(fr.result).trim().replace(/^window\.COMMAND_CENTER_STATUS\s*=\s*/, '').replace(/;\s*$/, ''); const d = JSON.parse(t);
+        if (!hasBots(d)) throw new Error('no bots list');
+        LS.set(DATA_CACHE_KEY, JSON.stringify({ data: d, kind: 'imported', at: new Date().toISOString() }));
+        msg.className = 'msg'; msg.textContent = 'Imported. Reloading…'; setTimeout(() => location.reload(), 500);
+      } catch (e) { msg.className = 'msg bad'; msg.textContent = 'That file is not a valid status.json (' + e.message + ').'; }
+    };
+    fr.readAsText(f);
+  };
+}
+
+/* ---------- camera animation ---------- */
+let fly = null, zanim = null, lastInteract = performance.now(), driftOn = true;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function flyTo(pos, target, dur = 1.5) {
+  const t0 = controls.target.clone(), o0 = camera.position.clone().sub(t0), o1 = pos.clone().sub(target), r0 = Math.max(o0.length(), 0.01), r1 = Math.max(o1.length(), 0.01);
+  dur *= 1 + 0.35 * Math.max(0, Math.log(Math.max(r0, r1) / 30));
+  fly = { t0, t1: target.clone(), d0: o0.normalize(), d1: o1.normalize(), r0, r1, s: performance.now(), dur: dur * 1000 }; zanim = null; controls.autoRotate = false; lastInteract = performance.now();
+}
+function focusBot(id) {
+  const s = stations.find(s => s.bot.id === id); if (!s) return;
+  selected = id; showBot(s.bot);
+  document.querySelectorAll('.crew,.ib[data-id]').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
+  const p = s.g.position.clone(); const toC = new THREE.Vector3().subVectors(new THREE.Vector3(0, p.y, 0), p); toC.y = 0;
+  if (toC.length() < 0.1) toC.set(0, 0, 1);
+  if (s.bot.dept === 'command') toC.subVectors(CAPTAIN_POS, p).setY(0);
+  toC.normalize();
+  const dist = isMobile ? 5.2 : 5.0;
+  const target = p.clone().add(new THREE.Vector3(0, isMobile ? 1.0 : 1.6, 0));
+  const pos = p.clone().addScaledVector(toC, dist).add(new THREE.Vector3(0, 2.6, 0));
+  if (!isMobile && innerWidth > 900) { const right = new THREE.Vector3().crossVectors(toC, new THREE.Vector3(0, 1, 0)).normalize(); pos.addScaledVector(right, -1.3); target.addScaledVector(right, -1.3); }
+  flyTo(pos, target);
+}
+function resetView() { closePanel(); flyTo(HOME.pos.clone(), HOME.target.clone(), 1.8); }
+controls.addEventListener('start', () => { fly = null; zanim = null; controls.autoRotate = false; lastInteract = performance.now(); });
+//@@BEGIN zoom
+/* ======================= CONTINUOUS ZOOM: cabin -> bridge -> hull -> whole ship -> Earth orbit ======================= */
+const D_B = 40, D_FAR = isMobile ? 430 : 480, LB = Math.log(D_B), LF = Math.log(D_FAR), R_MIN = 2.5;
+const bridgeT = controls.target.clone();
+const ORBIT_T = new THREE.Vector3(0, portrait() ? -22 : -55, 0);
+const DIR_HOME = HOME.pos.clone().sub(HOME.target).normalize(), DIR_FAR = new THREE.Vector3(0.55, 0.20, 0.80).normalize();
+const curR = () => camera.position.distanceTo(controls.target);
+const extOf = r => r <= D_B ? 0 : Math.min(1, (Math.log(r) - LB) / (LF - LB));
+function pathTarget(e, out) { const a = sstep(0, 0.55, e), b = sstep(0.45, 1, e); return out.copy(bridgeT).lerp(SHIP_C, a).lerp(ORBIT_T, b); }
+const _t = new THREE.Vector3(), _d = new THREE.Vector3();
+function setRadius(r, blend = true) {
+  r = Math.min(D_FAR, Math.max(R_MIN, r));
+  const rOld = curR(), eOld = extOf(rOld), eNew = extOf(r);
+  _d.copy(camera.position).sub(controls.target); if (_d.lengthSq() < 1e-9) _d.set(0, 0.5, 1); _d.normalize();
+  if (eOld === 0) bridgeT.copy(controls.target);
+  if (blend && eNew !== eOld) _d.lerp(eNew > eOld ? DIR_FAR : DIR_HOME, Math.min(1, Math.abs(eNew - eOld) * 4)).normalize();
+  pathTarget(eNew, _t); controls.target.copy(_t); camera.position.copy(_t).addScaledVector(_d, r);
+}
+let pinching = false;
+function zoomTo(r, dur = 1.8) { fly = null; zanim = { r0: curR(), r1: Math.min(D_FAR, Math.max(R_MIN, r)), s: performance.now(), dur: dur * 1000 * (1 + 0.15 * Math.abs(Math.log(r / curR()))) }; controls.autoRotate = false; lastInteract = performance.now(); }
+function zoomBy(f) { zanim = null; fly = null; controls.autoRotate = false; lastInteract = performance.now(); setRadius(curR() * f); }
+{
+  const dom = document, UI = '#roster,#panel,#settings,#help,#phonebar,#controls,#zoomrail,#topbar,#err';
+  dom.addEventListener('wheel', e => { if (e.target.closest && e.target.closest(UI)) return; e.preventDefault(); if (PHONE && phoneView !== 'bridge') return; const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1); zoomBy(Math.exp(dy * (e.ctrlKey ? 0.012 : 0.0016))); }, { passive: false });
+  const pts = new Map(); let p0 = null; const pd = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  dom.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || (PHONE && phoneView !== 'bridge') || (e.target.closest && e.target.closest(UI))) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { p0 = { d: pd(), r: curR() }; pinching = true; fly = null; zanim = null; controls.autoRotate = false; } });
+  dom.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && p0) { lastInteract = performance.now(); setRadius(p0.r * p0.d / pd()); } });
+  const up = e => { if (!pts.delete(e.pointerId)) return; if (pts.size < 2) { p0 = null; setTimeout(() => { if (pts.size < 2) pinching = false; }, 200); } };
+  dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  controls.enableZoom = false; controls.enablePan = !PHONE; controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.minDistance = 0.5; controls.maxDistance = 5000;
+}
+
+/* ---- zoom rail (stops: cabin / bridge / hull / ship / orbit) ---- */
+const RAIL = [['orbit', 'Orbit', D_FAR], ['ship', 'Ship', 150], ['bridge', 'Bridge', HOME.pos.distanceTo(HOME.target)], ['cabin', 'Cabin', 11.5]];
+const R_LO = 3.5, railPos = r => 1 - Math.min(1, Math.max(0, Math.log(r / R_LO) / Math.log(D_FAR / R_LO)));
+const CABIN = { pos: new THREE.Vector3(0, 4.4, 3.4), target: new THREE.Vector3(0, 2.9, -9) };
+function zoomStop(k) {
+  closePanel(); selected = null;
+  if (k === 'cabin') flyTo(CABIN.pos.clone(), CABIN.target.clone(), 2.0);
+  else if (k === 'bridge') resetView();
+  else if (k === 'ship') { if (curR() < 60) bridgeT.copy(controls.target); zoomTo(150); }
+  else zoomTo(D_FAR, 2.4);
+}
+const zr = document.getElementById('zoomrail'), zth = zr.querySelector('.zth'), zlab = document.getElementById('zoomlab');
+RAIL.forEach(([k, label, r]) => { const b = document.createElement('button'); b.className = 'zc'; b.textContent = label; b.dataset.z = k; b.style.top = (railPos(r) * 100) + '%'; b.onclick = e => { e.stopPropagation(); zoomStop(k); }; zr.appendChild(b); });
+{
+  const track = zr.querySelector('.zt'); let drag = false;
+  const setFromY = y => { const b = track.getBoundingClientRect(), p = Math.min(1, Math.max(0, (y - b.top) / b.height)); zanim = null; fly = null; controls.autoRotate = false; setRadius(R_LO * Math.pow(D_FAR / R_LO, 1 - p), false); };
+  track.addEventListener('pointerdown', e => { drag = true; track.setPointerCapture(e.pointerId); setFromY(e.clientY); e.stopPropagation(); });
+  track.addEventListener('pointermove', e => { if (drag) setFromY(e.clientY); });
+  track.addEventListener('pointerup', () => { drag = false; }); track.addEventListener('pointercancel', () => { drag = false; });
+}
+let _lastStage = '';
+function zoomUi(r) {
+  zth.style.top = (railPos(r) * 100) + '%';
+  const stage = r < 14 ? 'Cabin view' : r <= D_B ? 'Bridge' : r < 110 ? 'Hull' : r < 330 ? 'Whole ship' : 'Low Earth orbit view';
+  if (stage !== _lastStage) { zlab.textContent = stage; _lastStage = stage; }
+  const far = r > 48; labelsEl.classList.toggle('far', far);
+}
+const labelsEl = document.getElementById('labels');
+//@@END zoom
+
+
+/* ---------- picking ---------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || pinching) { down = null; return; } const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
+  if (moved > 8 || dt > 600) return;
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(clickables, false)[0];
+  if (hit?.object.userData.botId) focusBot(hit.object.userData.botId); else if (hit?.object.userData.captain) openCaptain();
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (isMobile || e.buttons) return; ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(clickables, false)[0]; renderer.domElement.style.cursor = hit ? 'pointer' : 'grab'; hovered = hit?.object.userData.botId || null;
+});
+
+/* ---------- buttons ---------- */
+const $ = id => document.getElementById(id);
+$('resetBtn').onclick = resetView;
+const bubbleBtn = $('bubbleBtn'); const syncBtns = () => { bubbleBtn.textContent = BUBBLE_LABEL[bubbleMode]; bubbleBtn.classList.toggle('off', bubbleMode === 'off'); $('driftBtn').classList.toggle('off', !driftOn); $('glowBtn').classList.toggle('off', !glowOn); { const w = $('warpBtn'), on = typeof frontMode !== 'undefined' && frontMode === 'warp'; w.textContent = '🌀 Warp: ' + (on ? 'on' : 'off'); w.classList.toggle('off', !on); } };
+bubbleBtn.onclick = () => { bubbleMode = { auto: 'all', all: 'off', off: 'auto' }[bubbleMode]; syncBtns(); };
+$('driftBtn').onclick = () => { driftOn = !driftOn; if (!driftOn) controls.autoRotate = false; syncBtns(); };
+$('glowBtn').onclick = () => { glowOn = !glowOn; syncBtns(); };
+$('warpBtn').onclick = toggleFront;
+$('crewBtn').onclick = () => $('roster').classList.toggle('hidden');
+if (!isMobile) $('roster').classList.remove('hidden');
+if (PHONE) $('roster').classList.add('hidden');
+syncBtns();
+const helpEl = document.getElementById('help');
+const toggleHelp = on => { helpEl.hidden = on === undefined ? !helpEl.hidden : !on; };
+helpEl.addEventListener('click', e => { if (e.target === helpEl) toggleHelp(false); });
+const typing = e => { const t = e.target; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
+function openChatFor(b) {
+  const url = agentChatUrl(b); if (!url) return false;
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-agent-id', b.agentId);
+  document.body.appendChild(a); a.click(); a.remove(); return true;
+}
+function stepList(list, dir) {
+  if (!list.length) return;
+  const i = list.findIndex(b => b.id === selected);
+  const next = list[i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length];
+  focusBot(next.id);
+  const el = document.querySelector('#rbody [data-id="' + next.id + '"]'); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+const selBot = () => BOTS.find(b => b.id === selected);
+addEventListener('keydown', async e => {
+  if (e.key === 'Escape') {
+    if (!helpEl.hidden) { toggleHelp(false); return; }
+    if (typing(e)) { if (e.target === searchEl && searchEl.value) { searchEl.value = ''; query = ''; renderRoster(); } else e.target.blur(); return; }
+    resetView(); return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); focusSearch(); } return; }
+  if (typing(e)) {
+    if (e.target === searchEl) {
+      if (e.key === 'Enter') { const f = visibleList()[0]; if (f) { focusBot(f.id); searchEl.blur(); } }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); stepList(visibleList(), e.key === 'ArrowDown' ? 1 : -1); }
+    }
+    return;
+  }
+  const k = e.key;
+  if (k === '/') { e.preventDefault(); focusSearch(); }
+  else if (k === '?') toggleHelp();
+  else if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); stepList(visibleList(), 1); }
+  else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); stepList(visibleList(), -1); }
+  else if (k === 'w') stepList(inboxBots(), 1);
+  else if (k === 'W') stepList(inboxBots(), -1);
+  else if (k === 'Enter' || k === 'o') { if (k === 'Enter' && e.target.closest && e.target.closest('a,button')) return; const b = selBot(); if (b) openChatFor(b); }
+  else if (k === 'c') { const b = selBot(); if (b) { const ok = await copyText(loopNoteFor(b, suggestedLoop(b))); const m = document.getElementById('copiedMsg'); if (m) m.textContent = ok ? 'Copied loop-in note — paste it into the Grok Bot chat' : 'Copy failed'; } }
+  else if (k === 'p') { const b = selBot(); if (b) togglePin(b.id); }
+  else if (k === 'g') { if (BIZ_OK) setGroup(MODE === 'business' ? 'dept' : 'business'); }
+  else if (k === 'r') resetView();
+  else if (k === 'v' || k === 'V') toggleFront();
+  else if (k === '+' || k === '=') zoomBy(0.8);
+  else if (k === '-' || k === '_') zoomBy(1.25);
+  else if (k >= '1' && k <= '5') setTab(TABS[Number(k) - 1][0]);
+});
+
+addEventListener('resize', () => {
+  if (typeof syncHudOffset === 'function') syncHudOffset();
+  camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 70 : (isMobile ? 60 : 50); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- floor pulse ---------- */
+const pulse = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), glow(0x59d8ff, 0.5)); pulse.rotation.x = -Math.PI / 2; pulse.position.y = 0.02; room.add(pulse);
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock(); let rr_i = 0, tickAcc = 0, hudAcc = 1;
+const tmp = new THREE.Vector3();
+function frame() {
+  requestAnimationFrame(frame);
+  if (PHONE && phoneView !== 'bridge') return;
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, now = performance.now();
+  // warp cycle: cruise at warp, occasionally drop to impulse
+  const cyc = (Math.sin(t * 0.07) + 1) / 2; warpUniforms.uWarp.value = 0.15 + 0.85 * THREE.MathUtils.smoothstep(cyc, 0.25, 0.6);
+  warpUniforms.uTime.value = t;
+  screenLight.intensity = 30 + 25 * warpUniforms.uWarp.value + Math.sin(t * 9) * 2;
+  room.userData.strip.material.map.offset.x = (t * 0.01) % 1;
+  room.userData.halo.material.opacity = 0.6 + 0.3 * Math.sin(t * 1.3);
+  // floor pulse
+  const pp = (t % 4) / 4; pulse.scale.setScalar(0.5 + pp * 6.4); pulse.material.opacity = 0.45 * (1 - pp);
+  // red alert
+  if (redAlert) { const a = (Math.sin(t * 4) + 1) / 2; alertLight.intensity = 40 * a; hemi.color.setRGB(0.43 + 0.5 * a, 0.66 - 0.4 * a, 1 - 0.7 * a); }
+  // stations
+  for (const s of stations) {
+    s.fig.rotation.y += dt * 0.9; s.fig.position.y = 0.5 + Math.sin(t * 1.6 + s.phase) * 0.04;
+    s.emblem.position.set(Math.cos(t * 1.5 + s.phase) * 0.26, 0.2 + Math.sin(t * 2 + s.phase) * 0.08, Math.sin(t * 1.5 + s.phase) * 0.26);
+    s.emblem.rotation.x += dt * 1.3; s.emblem.rotation.y += dt * 0.9;
+    s.beam.material.opacity = 0.06 + 0.03 * Math.sin(t * 7 + s.phase);
+    for (const bl of s.blinks) if (t > bl.next) { bl.on = !bl.on; bl.next = t + (bl.on ? 0.4 + Math.random() * 2.2 : 0.1 + Math.random() * 0.5); bl.m.material.color.copy(bl.base).multiplyScalar(bl.on ? 1 : 0.12); }
+    let k = 1;
+    if (s.st === 'blocked') k = 0.25 + 0.75 * ((Math.sin(t * 8) + 1) / 2);
+    else if (s.st === 'waiting') k = 0.45 + 0.55 * ((Math.sin(t * 2.4 + s.phase) + 1) / 2);
+    else if (s.st === 'active') k = 0.85 + 0.15 * Math.sin(t * 1.2 + s.phase);
+    else k = 0.55;
+    s.sl.material.color.set(STATUS[s.st].color).multiplyScalar(k * (s.st === 'idle' ? 0.8 : 1.6));
+    s.ring.material.opacity = (s.st === 'blocked' ? 0.9 : 0.45) * k;
+    if (s.st === 'blocked') s.ring.scale.setScalar(1 + 0.25 * ((t * 1.5) % 1)); 
+    // label LOD
+    s.g.getWorldPosition(tmp); const dist = tmp.distanceTo(camera.position);
+    const sel = selected === s.bot.id;
+    s.plate.style.opacity = sel ? 1 : THREE.MathUtils.clamp(1.6 - dist / 30, 0.35, 1);
+    const showB = sel || hovered === s.bot.id || bubbleMode === 'all' || (bubbleMode === 'auto' && dist < (isMobile ? 12 : 15));
+    s.bubObj.visible = showB;
+    if (showB) s.bub.style.opacity = (sel || hovered === s.bot.id) ? 1 : THREE.MathUtils.clamp(2.2 - dist / 14, 0.45, 1);
+  }
+  // round-robin display redraw
+  if (stations.length) { for (let i = 0; i < (isMobile ? 1 : 2); i++) { drawDisplay(stations[rr_i % stations.length], t); rr_i++; } }
+  updateSpace(dt, t, curR()); updateBridge(dt, t);
+  tickAcc += dt; if (tickAcc > (isMobile ? 1 / 24 : 1 / 45)) { drawTicker(tickAcc); tickAcc = 0; }
+  hudAcc += dt; if (hudAcc > 1) { hudAcc = 0; const d = new Date(); $('clock').textContent = fmtClock.format(d) + ' ET'; $('sd').textContent = stardate(d); }
+  // camera
+  if (fly) {
+    const k2 = Math.min(1, (now - fly.s) / fly.dur), e = ease(k2);
+    controls.target.lerpVectors(fly.t0, fly.t1, e); tmp.lerpVectors(fly.d0, fly.d1, e); if (tmp.lengthSq() < 1e-6) tmp.copy(fly.d1); tmp.normalize();
+    camera.position.copy(controls.target).addScaledVector(tmp, Math.exp(Math.log(fly.r0) * (1 - e) + Math.log(fly.r1) * e));
+    if (k2 >= 1) fly = null;
+  } else if (zanim) {
+    const k2 = Math.min(1, (now - zanim.s) / zanim.dur), e = ease(k2);
+    setRadius(Math.exp(Math.log(zanim.r0) * (1 - e) + Math.log(zanim.r1) * e)); if (k2 >= 1) zanim = null;
+  } else if (driftOn && !selected && now - lastInteract > 9000 && !qs.has('shot')) controls.autoRotate = true;
+  { // zoom-dependent camera/scene settings
+    const r = curR(), ext = extOf(r);
+    if (!fly && r <= D_B) bridgeT.copy(controls.target);
+    controls.maxPolarAngle = Math.PI * (0.49 + 0.44 * sstep(0, 0.12, Math.max(ext, sstep(D_B * 0.8, D_B, r))));
+    const nn = Math.min(3, Math.max(0.1, r * 0.004)); if (Math.abs(nn - camera.near) > camera.near * 0.05) { camera.near = nn; camera.updateProjectionMatrix(); }
+    scene.fog.density = 0.006 * (1 - sstep(40, 140, r));
+    zoomUi(r);
+  }
+  controls.update();
+  if (glowOn) composer.render(); else renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+// expose for testing
+window.__bridge = { knowledge: () => KN ? { releases: KN.releases.length, records: KN.records.length } : null, knSearch: q => knSearch(q).map(x => ({ key: x.r.key, brain: knBrainName(x.r.key) })), setTab, renderRoster, togglePin, mode: MODE, inbox: () => inboxBots().map(b => b.id), dismissed: () => dismissedInboxBots().map(b => b.id), dismissAsk, restoreAsk, clearInbox, restoreInbox, condition: () => document.getElementById('condv').textContent, focusBot, resetView, openCaptain, showBot, stations: stations.length, botIds: BOTS.map(b => b.id), botNames: BOTS.map(b => b.name), agentIds: Object.fromEntries(BOTS.map(b => [b.id, b.agentId || null])), chatLinks: BOTS.map(b => ({ id: b.id, name: b.name, agentId: b.agentId || null, href: agentChatUrl(b) })), screenOf: id => { const st = stations.find(q => q.bot.id === id); if (!st) return null; const v = st.g.getWorldPosition(new THREE.Vector3()); v.y += 1.2; v.project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, z: v.z }; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), setFront, frontMode: () => frontMode, radius: curR, setRadius: (r, b) => setRadius(r, b !== false), zoomTo, zoomStop, ext: () => extOf(curR()), orbit: () => orbitAngle, setOrbit: a => { orbitAngle = a; }, view: (px, py, pz, tx, ty, tz) => flyTo(new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz), 0.01) };
+for (const s of stations) drawDisplay(s, 0);
+renderRoster();
+initPhone();
+initSettings();
+frame();
+window.__bridgeReady = true;
+setTimeout(() => document.getElementById('loading').classList.add('gone'), 400);
+document.getElementById('err').style.display = 'none';
+</script>
+</body>
+</html>

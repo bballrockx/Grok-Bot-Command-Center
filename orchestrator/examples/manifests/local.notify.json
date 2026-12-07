@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "local.notify",
+  "version": "1.0.0",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "driver": "webhook",
+  "input": "hits@1",
+  "output": "object@1"
+}
+

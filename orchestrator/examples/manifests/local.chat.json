@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "local.chat",
+  "version": "1.0.0",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "driver": "ollama-chat",
+  "input": "text@1",
+  "output": "text@1"
+}
+

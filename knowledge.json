@@ -1,0 +1,649 @@
+{
+ "builtAt": "2026-12-06T17:00:00+00:00",
+ "statusGeneratedAt": "2026-12-06T12:00:00-05:00",
+ "engine": "Local Orchestrator 0.1.0 (node bin/orch.mjs) — sample export",
+ "trust": {
+  "namespace": "crew",
+  "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ "packed": {
+  "releases": 24
+ },
+ "install": {
+  "added": 24,
+  "existing": 0
+ },
+ "releases": [
+  {
+   "ref": "crew.grokbot@1.0.0",
+   "digest": "fb828a8302ef58319524bc2c3f39f873",
+   "botId": "grokbot",
+   "name": "Grok Bot",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.overseer@1.0.0",
+   "digest": "d78d5d7070d4567aa7cd544dd2b528ba",
+   "botId": "overseer",
+   "name": "Overseer",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.seraphina@1.0.0",
+   "digest": "dd2333be8c7d5f10b425215aa190012c",
+   "botId": "seraphina",
+   "name": "Seraphina Vera",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.bridgekeeper@1.0.0",
+   "digest": "5ff8b1a2115f5b418b22b547adc9987d",
+   "botId": "bridgekeeper",
+   "name": "Bridge Keeper",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.mogul@1.0.0",
+   "digest": "050432252d84517c877b4f3ba4ffeb65",
+   "botId": "mogul",
+   "name": "Mogul",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.printly@1.0.0",
+   "digest": "e17359208cd55d37b8de84e5877fdafd",
+   "botId": "printly",
+   "name": "Printly",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.ranker@1.0.0",
+   "digest": "267db9258cb45c27917a8bf606ec1189",
+   "botId": "ranker",
+   "name": "Ranker",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.designer@1.0.0",
+   "digest": "c92121545dfa598c95b3c1edea211b2b",
+   "botId": "designer",
+   "name": "FurBaby Designer",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.reese@1.0.0",
+   "digest": "c09162e979ee57529324fe012370f69b",
+   "botId": "reese",
+   "name": "Reese",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.reddi@1.0.0",
+   "digest": "268428763e155662a92b0397cb03a77c",
+   "botId": "reddi",
+   "name": "Reddi",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.stormi@1.0.0",
+   "digest": "55e00a1440fd5ed797a9ad26e90b5a96",
+   "botId": "stormi",
+   "name": "Stormi",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.guider@1.0.0",
+   "digest": "eeb4a4e5c092569a8ad4e6fbda17de10",
+   "botId": "guider",
+   "name": "Guider",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.mark@1.0.0",
+   "digest": "6236863635cf5bce8cf907a6ea88029a",
+   "botId": "mark",
+   "name": "Mark",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.newsletterer@1.0.0",
+   "digest": "ef8d5c1840335807b39284dfb4343ad6",
+   "botId": "newsletterer",
+   "name": "Newsletterer",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.higgy@1.0.0",
+   "digest": "6a46a5b19fee52d69572ab48c78f6671",
+   "botId": "higgy",
+   "name": "Higgy",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.sales@1.0.0",
+   "digest": "06739de1c96c56e1999ea278ce07f9cb",
+   "botId": "sales",
+   "name": "Sales",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.kaltor@1.0.0",
+   "digest": "6462536be1215575988ff2653bd1aa64",
+   "botId": "kaltor",
+   "name": "Kaltor",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.stockwatch@1.0.0",
+   "digest": "bd58417ac54c5cafb06d38dc9f036811",
+   "botId": "stockwatch",
+   "name": "Stock Watch",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.cfo@1.0.0",
+   "digest": "e9a87c7d4f5c575da4fe3624bd054906",
+   "botId": "cfo",
+   "name": "FurBaby CFO",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.sportty@1.0.0",
+   "digest": "0f5c539789c657608ba24c26933c67b9",
+   "botId": "sportty",
+   "name": "Sportty",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.support@1.0.0",
+   "digest": "ff73c02d644d5ee085253d292b49a224",
+   "botId": "support",
+   "name": "FurBaby Support",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.adsexpert@1.0.0",
+   "digest": "5e8009347b8a5806996731510b74ce1c",
+   "botId": "adsexpert",
+   "name": "Ads Expert",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.brandpartnerships@1.0.0",
+   "digest": "402ce714794355259f238fe570b0d20f",
+   "botId": "brandpartnerships",
+   "name": "Brand Partnerships",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  },
+  {
+   "ref": "crew.aivideocreator@1.0.0",
+   "digest": "fb055985261a571cb88aa7357984745f",
+   "botId": "aivideocreator",
+   "name": "AI Video Creator",
+   "driver": "webhook",
+   "binding": null,
+   "connected": false
+  }
+ ],
+ "peerSync": {
+  "from": "node-a",
+  "to": "node-b",
+  "snapshotBytes": 0,
+  "firstImport": {
+   "added": 25,
+   "conflicts": []
+  },
+  "repeatImport": {
+   "added": 0,
+   "conflicts": []
+  },
+  "recordsCompared": 25,
+  "mismatches": []
+ },
+ "records": [
+  {
+   "key": "brain.grokbot",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Grok Bot",
+    "role": "Primary assistant: takes Derek's requests and routes them to the right bot",
+    "status": "waiting",
+    "work": "Building this command center; FurBaby customizer fix and Blotato setup are queued and on hold.",
+    "waitingOn": "Your or Claude's review of the FurBaby customizer fix; your Blotato sign-in; your OK to post the Telegram intro.",
+    "lastUpdated": "2026-11-23T01:55:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.overseer",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Overseer",
+    "role": "CEO bot: sets priorities and coordinates the other bots",
+    "status": "waiting",
+    "work": "Leading the Etsy Google Sheets wedding planner launch.",
+    "waitingOn": "Your OK to post its Telegram intro.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.seraphina",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Seraphina Vera",
+    "role": "Chief of staff: coordinates across bots and protects Derek's time",
+    "status": "waiting",
+    "work": "Helping launch the Etsy wedding planner and keeping the Orbital Command ops app on track.",
+    "waitingOn": "Your OK to post her Telegram intro.",
+    "lastUpdated": "2026-11-18T18:27:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.bridgekeeper",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Bridge Keeper",
+    "role": "Keeps Derek Dean's Infinite Ops Command Center current (timezone America/New_York; report times in ET).",
+    "status": "unknown",
+    "work": "",
+    "waitingOn": "",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.mogul",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Mogul",
+    "role": "Niche directory site builder (StairliftTechs)",
+    "status": "waiting",
+    "work": "Finished the StairliftTechs lead-test plan; advises no ad spend until a local dealer signs an exclusive lead deal. Weekday 8 AM ET brief.",
+    "waitingOn": "Your call on spend, a Google Ads account and any dealer deal or outreach.",
+    "lastUpdated": "2026-11-20T17:51:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.printly",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Printly",
+    "role": "Printful print-on-demand artwork and listings",
+    "status": "idle",
+    "work": "Cheer Mom tee line is on hold; keeps a reusable transparency checklist for t-shirt art.",
+    "waitingOn": "Your OK to post its Telegram intro. Printful access was not connected as of Oct 13.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.ranker",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Ranker",
+    "role": "SEO planner and auditor",
+    "status": "idle",
+    "work": "Delivered the 90-day SEO plan for the stairlift repair-finder to Mogul.",
+    "waitingOn": "Nothing reported.",
+    "lastUpdated": "2026-11-18T23:35:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.designer",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "FurBaby Designer",
+    "role": "Design bot for FurBaby Designs (inactive until Derek activates)",
+    "status": "inactive",
+    "work": "Inactive / on hold until Derek explicitly activates this bot.",
+    "waitingOn": "Explicit activation in this bot's own chat.",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.reese",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Reese",
+    "role": "Research bot: sourced answers to any question",
+    "status": "active",
+    "work": "Runs a weekly Tampa Cybercab/Robotaxi watch (plus Texas commercial news), Mondays about 8 AM ET; first run Nov 23.",
+    "waitingOn": "Nothing reported.",
+    "lastUpdated": "2026-11-19T15:55:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.reddi",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Reddi",
+    "role": "Reddit research assistant",
+    "status": "idle",
+    "work": "Last mapped photo-upload problems and fixes for FurBaby Designs (Oct 30).",
+    "waitingOn": "Your OK to post its Telegram intro.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.stormi",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Stormi",
+    "role": "Story writer (Nightward serial)",
+    "status": "idle",
+    "work": "Writes the Nightward bedtime serial; updated the wedding planner FAQ with the upgrade policy.",
+    "waitingOn": "Your OK to post her Telegram intro.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.guider",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Guider",
+    "role": "Writes instructional PDF guides to sell",
+    "status": "waiting",
+    "work": "FurBaby Care Guide and printables pack are done; training and DIY pet crafts guides are next.",
+    "waitingOn": "Canva cover artwork; your OK to post its Telegram intro.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.mark",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Mark",
+    "role": "Social media marketer and creative director for FurBaby Designs",
+    "status": "active",
+    "work": "Writing brand-host videos and captions; Blotato is connected to Instagram, TikTok, X and Facebook. YouTube linking is next.",
+    "waitingOn": "Nothing reported.",
+    "lastUpdated": "2026-11-18T23:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.newsletterer",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Newsletterer",
+    "role": "Runs the FurBaby Designs customer newsletter",
+    "status": "waiting",
+    "work": "Setting up Shopify Email for FurBaby Designs; GroomerList and StairliftTechs email work is paused.",
+    "waitingOn": "Whether to remove the paused sign-ups line from its Telegram intro.",
+    "lastUpdated": "2026-11-18T23:35:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.higgy",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Higgy",
+    "role": "Higgsfield image and video creator",
+    "status": "active",
+    "work": "Preparing FurBaby Designs ad and social clips.",
+    "waitingOn": "Your OK to post its Telegram intro.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.sales",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Sales",
+    "role": "Traffic and sales growth lead for FurBaby Designs, GroomerList, and StairliftTechs",
+    "status": "unknown",
+    "work": "",
+    "waitingOn": "",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.kaltor",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Kaltor",
+    "role": "Trader bot (paper trading only)",
+    "status": "active",
+    "work": "Running a paper-only swing strategy on Alpaca; Friday had 1 new fill and 2 stops hit. No live money.",
+    "waitingOn": "Live trading stays off until you fund an account and approve.",
+    "lastUpdated": "2026-11-20T15:51:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.stockwatch",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Stock Watch",
+    "role": "Watches Derek's long-term tickers (report only, no trading)",
+    "status": "active",
+    "work": "Weekly report: all 12 watchlist names fell last week, each more than the S&P 500.",
+    "waitingOn": "Nothing reported.",
+    "lastUpdated": "2026-11-22T18:13:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.cfo",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "FurBaby CFO",
+    "role": "Read-only finance tracker for FurBaby Designs",
+    "status": "waiting",
+    "work": "Runs weekday 6 PM and Monday reviews; Shopify only so far. The Nov 17 order was a test, so no real orders yet.",
+    "waitingOn": "A Meta ads data source so it can add ad spend and ROAS.",
+    "lastUpdated": "2026-11-18T18:28:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.sportty",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Sportty",
+    "role": "NBA paper-betting picks vs. Kalshi prices",
+    "status": "active",
+    "work": "Paper bet placed: Nuggets over Bulls (Nov 22). Log: 1 open bet, $0 net.",
+    "waitingOn": "Nothing reported.",
+    "lastUpdated": "2026-11-22T17:59:00-05:00",
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.support",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "FurBaby Support",
+    "role": "Customer service assistant for FurBaby Designs (inactive until Derek activates)",
+    "status": "inactive",
+    "work": "Inactive / on hold until Derek explicitly activates this bot.",
+    "waitingOn": "Explicit activation in this bot's own chat.",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.adsexpert",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Ads Expert",
+    "role": "Paid-ads strategist for Derek Dean (timezone America/New_York; report all times in ET).",
+    "status": "unknown",
+    "work": "",
+    "waitingOn": "",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.brandpartnerships",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "Brand Partnerships",
+    "role": "Brand partnership and collaboration lead for Derek Dean (timezone America/New_York; report all times in ET).",
+    "status": "unknown",
+    "work": "",
+    "waitingOn": "",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "brain.aivideocreator",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "name": "AI Video Creator",
+    "role": "Creates realistic AI UGC-style videos via Higgsfield for FurBaby Designs, GroomerList, and StairliftTechs.",
+    "status": "unknown",
+    "work": "",
+    "waitingOn": "",
+    "lastUpdated": null,
+    "source": "sample status.json"
+   }
+  },
+  {
+   "key": "fleet.summary",
+   "state": "present",
+   "heads": 1,
+   "author": "sample-node",
+   "value": {
+    "bots": 24,
+    "byStatus": {
+     "waiting": 7,
+     "unknown": 5,
+     "idle": 4,
+     "inactive": 2,
+     "active": 6
+    },
+    "needsYou": 12,
+    "stale": 17,
+    "stalledRoutines": 0,
+    "oldestAsk": {
+     "bot": "FurBaby CFO",
+     "ageDays": 14.0
+    },
+    "generatedAt": "2026-12-06T12:00:00-05:00",
+    "inbox": [
+     "cfo",
+     "guider",
+     "higgy",
+     "overseer",
+     "printly",
+     "reddi",
+     "seraphina",
+     "stormi",
+     "newsletterer",
+     "kaltor",
+     "mogul",
+     "grokbot"
+    ]
+   }
+  }
+ ]
+}

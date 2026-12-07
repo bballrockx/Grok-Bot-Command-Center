@@ -1,0 +1,198 @@
+{
+  "_note": "Editable settings for the Command Center. update.py reads this on every run. Pins and loop-in suggestions are Derek's to change; nothing here is read from the bots themselves.",
+  "staleAfterDays": 7,
+  "pins": [
+    "grokbot",
+    "mogul",
+    "cfo",
+    "sales"
+  ],
+  "businesses": [
+    {
+      "id": "command",
+      "name": "Command & Ops",
+      "color": "#ff9c3a"
+    },
+    {
+      "id": "furbaby",
+      "name": "FurBaby Designs",
+      "color": "#c38cff"
+    },
+    {
+      "id": "directories",
+      "name": "Directories",
+      "color": "#ffcc33"
+    },
+    {
+      "id": "growth",
+      "name": "Growth & Research",
+      "color": "#4fc3ff"
+    },
+    {
+      "id": "trading",
+      "name": "Trading & Markets",
+      "color": "#ff6b8b"
+    },
+    {
+      "id": "other",
+      "name": "Other / unsorted",
+      "color": "#9fb4ff"
+    }
+  ],
+  "businessByBot": {
+    "grokbot": "command",
+    "overseer": "command",
+    "seraphina": "command",
+    "bridgekeeper": "command",
+    "mark": "furbaby",
+    "newsletterer": "furbaby",
+    "ugc": "furbaby",
+    "higgy": "furbaby",
+    "cfo": "furbaby",
+    "printly": "furbaby",
+    "guider": "furbaby",
+    "designer": "furbaby",
+    "support": "furbaby",
+    "mogul": "directories",
+    "ranker": "directories",
+    "directory": "directories",
+    "sales": "growth",
+    "reese": "growth",
+    "reddi": "growth",
+    "stormi": "growth",
+    "kaltor": "trading",
+    "stockwatch": "trading",
+    "sportty": "trading"
+  },
+  "loopIn": {
+    "grokbot": [
+      "mark",
+      "overseer"
+    ],
+    "overseer": [
+      "seraphina",
+      "grokbot"
+    ],
+    "seraphina": [
+      "overseer",
+      "grokbot"
+    ],
+    "mogul": [
+      "ranker",
+      "sales"
+    ],
+    "printly": [
+      "guider",
+      "grokbot"
+    ],
+    "guider": [
+      "higgy",
+      "mark"
+    ],
+    "reddi": [
+      "reese",
+      "grokbot"
+    ],
+    "stormi": [
+      "overseer",
+      "seraphina"
+    ],
+    "newsletterer": [
+      "mark",
+      "cfo"
+    ],
+    "ugc": [
+      "mark",
+      "higgy"
+    ],
+    "higgy": [
+      "mark",
+      "ugc"
+    ],
+    "cfo": [
+      "mark",
+      "newsletterer"
+    ],
+    "kaltor": [
+      "stockwatch",
+      "grokbot"
+    ],
+    "mark": [
+      "higgy",
+      "newsletterer"
+    ]
+  },
+  "askClusters": [
+    {
+      "id": "telegram-intro",
+      "label": "OK to post a Telegram intro",
+      "pattern": "telegram intro"
+    }
+  ],
+  "reportedRoutines": [
+    {
+      "bot": "mogul",
+      "name": "Weekday brief",
+      "schedule": "Weekdays 8 AM ET",
+      "source": "Mogul's last-known status text (Nov 20 chat)"
+    },
+    {
+      "bot": "reese",
+      "name": "Tampa Cybercab/Robotaxi watch",
+      "schedule": "Mondays about 8 AM ET (first run Nov 23)",
+      "source": "Reese's last-known status text (Nov 19 chat)"
+    },
+    {
+      "bot": "cfo",
+      "name": "Finance reviews",
+      "schedule": "Weekdays 6 PM ET plus a Monday review",
+      "source": "FurBaby CFO's last-known status text (Nov 17-18 chat)"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Chart-setup paper trader",
+      "schedule": "Weekdays ~9:40 AM ET",
+      "source": "Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Paper end-of-day recap",
+      "schedule": "Weekdays ~4:30 PM ET",
+      "source": "Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Watchlist pattern scanner",
+      "schedule": "Weekdays 3:20 PM ET",
+      "source": "Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+    },
+    {
+      "bot": "kaltor",
+      "name": "ORB shadow scanner keep-alive",
+      "schedule": "Weekdays ~9:20 AM ET, once daily since Dec 6",
+      "source": "Kaltor's current schedule, confirmed Dec 6, 2026 (not readable from the box; stale local automation files are retired and skipped)"
+    }
+  ],
+  "retiredRoutines": [
+    {
+      "bot": "kaltor",
+      "name": "BTC full-book $10-win watch",
+      "folder": "btc-clip-and-trail-watch"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Daily Kraken trade recap",
+      "folder": "daily-kraken-trade-recap"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Session-scalp paper EOD",
+      "folder": "session-scalp-paper-eod"
+    },
+    {
+      "bot": "kaltor",
+      "name": "Session-scalp paper trainer",
+      "folder": "session-scalp-paper-trainer"
+    }
+  ]
+}

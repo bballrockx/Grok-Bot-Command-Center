@@ -1,0 +1,47 @@
+# Secrets and local machine files
+.env
+*.pem
+*.secret
+*.jks
+*.p12
+*.pfx
+keystore.properties
+local.properties
+orch-private/
+.orch-private/
+.local-orch/
+
+# Python / Node
+__pycache__/
+*.py[cod]
+node_modules/
+
+# Android / Gradle outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/apk/
+*.apk
+android/app/src/main/assets/index.html
+android/app/src/main/assets/status.js
+android/app/src/main/assets/status.json
+android/app/src/main/assets/three-bundle.js
+android/app/src/main/assets/earth-lo.js
+
+# Live data, logs, snapshots (keep the sample status/knowledge at the repo root)
+state/snapshots/
+digest.txt
+digest-weekly.txt
+*.log
+*.sqlite
+*.sqlite-journal
+
+# Packages and caches
+*.zip
+dist/
+build/
+out/
+coverage/
+target/
+.cache/
+.next/

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "local.search",
+  "version": "1.0.0",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "driver": "qdrant-query",
+  "input": "vector@1/embeddinggemma/768",
+  "output": "hits@1"
+}
+

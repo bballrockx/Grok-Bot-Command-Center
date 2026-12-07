@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>U.S.S. Infinite Ops · Bridge</title>
+<style>
+:root{--bg:#02040a;--panel:rgba(6,12,24,.92);--edge:#ff9c3a;--txt:#e8f1ff;--dim:#8ea3c4;--cyan:#59d8ff;
+  --active:#38f28a;--waiting:#ffb627;--idle:#7d8796;--blocked:#ff3b3b;
+  --font:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--font);overflow:hidden;
+  -webkit-tap-highlight-color:transparent;touch-action:none;user-select:none}
+#scene{position:fixed;inset:0}
+#labels{position:fixed;inset:0;pointer-events:none}
+canvas{display:block}
+/* ---------- HUD ---------- */
+#topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:stretch;gap:8px;padding:10px 12px;pointer-events:none;z-index:5}
+.lc-pill{background:var(--edge);color:#000;border-radius:18px 4px 4px 18px;padding:6px 14px 6px 16px;font-weight:800;
+  letter-spacing:.14em;text-transform:uppercase;font-size:13px;display:flex;align-items:center;white-space:nowrap}
+.lc-block{background:rgba(10,18,34,.8);border:1px solid #2a3b5c;border-radius:4px;padding:5px 10px;font-size:12px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;flex-direction:column;justify-content:center;white-space:nowrap}
+.lc-block b{color:var(--txt);font-size:13px;letter-spacing:.06em}
+#cond{border-radius:4px 18px 18px 4px;min-width:150px}
+#cond.green{background:#16351f;border-color:#38f28a}#cond.green b{color:#38f28a}
+#cond.yellow{background:#3a2b07;border-color:#ffb627}#cond.yellow b{color:#ffb627}
+#cond.red{background:#3d0909;border-color:#ff3b3b;animation:blink 1s infinite}#cond.red b{color:#ff5b5b}
+.spacer{flex:1}
+#controls{position:fixed;right:12px;bottom:58px;display:flex;flex-direction:column;gap:8px;z-index:6}
+#controls button,#crewBtn{pointer-events:auto;background:rgba(10,18,34,.85);color:var(--txt);border:1px solid #33507d;border-left:6px solid var(--cyan);
+  border-radius:4px 16px 16px 4px;padding:9px 14px;font:700 12px var(--font);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;min-width:120px;text-align:left}
+#controls button:hover,#crewBtn:hover{background:rgba(30,50,90,.9)}
+#controls button.off{border-left-color:#555;color:var(--dim)}
+#resetBtn{border-left-color:var(--edge)!important}
+/* roster */
+#crewBtn{position:fixed;left:12px;top:64px;z-index:6;border-left-color:var(--edge)}
+#roster{position:fixed;left:12px;top:106px;bottom:58px;width:250px;overflow:auto;z-index:6;background:var(--panel);border:1px solid #23375a;
+  border-radius:6px;padding:8px 8px 10px;pointer-events:auto;transition:transform .35s ease,opacity .35s;scrollbar-width:thin}
+#roster.hidden{transform:translateX(-120%);opacity:0}
+#roster h4{margin:10px 4px 4px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;padding:3px 8px;border-radius:10px 2px 2px 10px;color:#000}
+.crew{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;font-size:13px}
+.crew:hover,.crew.sel{background:rgba(89,216,255,.12)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;background:currentColor}
+.s-active{color:var(--active)}.s-waiting{color:var(--waiting)}.s-idle{color:var(--idle)}.s-blocked{color:var(--blocked)}
+.crew .nm{flex:1}.crew .st{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+/* side panel */
+#panel{position:fixed;top:64px;right:12px;width:380px;max-height:calc(100% - 130px);overflow:auto;z-index:7;background:var(--panel);
+  border:1px solid #2b4370;border-radius:8px;padding:0 0 14px;pointer-events:auto;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 0 40px rgba(89,216,255,.15)}
+#panel.open{transform:none}
+#panel .hdr{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #22385d;position:sticky;top:0;background:inherit;border-radius:8px 8px 0 0}
+#panel .bar{width:10px;align-self:stretch;border-radius:6px}
+#panel h2{margin:0;font-size:22px;letter-spacing:.06em}
+#panel .dept{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+#panel .x{margin-left:auto;background:none;border:1px solid #3a557f;color:var(--txt);border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer}
+#panel .sec{padding:10px 16px 0}
+#panel .lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin-bottom:4px}
+#panel .val{font-size:14.5px;line-height:1.45;color:var(--txt);user-select:text}
+#panel .chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:12px;border:1px solid currentColor;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+#panel .src{font-size:11px;color:var(--dim);padding:12px 16px 0}
+#panel ul{margin:2px 0 0;padding-left:18px}#panel li{margin:4px 0;font-size:14px;line-height:1.4}
+/* labels */
+.plate{pointer-events:auto;cursor:pointer;padding:3px 10px 3px 8px;border-radius:12px 3px 3px 12px;font-size:12px;font-weight:800;letter-spacing:.1em;
+  text-transform:uppercase;color:#000;white-space:nowrap;display:flex;align-items:center;gap:6px;box-shadow:0 0 14px rgba(0,0,0,.6),0 0 10px var(--c);
+  transition:opacity .3s;background:var(--c)}
+.plate .dot{width:8px;height:8px;border:1px solid rgba(0,0,0,.5)}
+.plate.blocked{animation:redplate 1s infinite}
+.bubble{pointer-events:auto;cursor:pointer;transform:translateY(-50%);max-width:210px;background:rgba(4,10,22,.88);border:1px solid var(--c);color:var(--txt);
+  font-size:11px;line-height:1.3;padding:5px 8px;border-radius:8px;position:relative;transition:opacity .3s;box-shadow:0 0 12px rgba(0,0,0,.6)}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--c)}
+.deptlabel{font-size:11px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;opacity:.75;white-space:nowrap;text-shadow:0 0 8px currentColor}
+.captain{pointer-events:auto;cursor:pointer;background:#fff;color:#000;border-radius:14px;padding:3px 12px;font-size:12px;font-weight:800;letter-spacing:.14em;box-shadow:0 0 16px #fff8}
+/* ticker */
+#ticker{position:fixed;left:0;right:0;bottom:0;height:42px;background:linear-gradient(90deg,#ff9c3a 0 120px,rgba(5,10,20,.92) 120px);z-index:5;
+  display:flex;align-items:center;overflow:hidden;border-top:1px solid #2a3b5c}
+#ticker .tag{width:120px;flex:none;color:#000;font-weight:800;letter-spacing:.14em;font-size:12px;text-align:center}
+#ticker .wrap{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#ticker .track{display:inline-block;padding-left:100%;animation:tick 160s linear infinite;font-size:13px}
+#ticker .item{margin-right:46px}#ticker .item b{letter-spacing:.08em}
+#redvig{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;box-shadow:inset 0 0 160px 40px rgba(255,0,0,.55)}
+body.redalert #redvig{animation:vig 1.6s ease-in-out infinite}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;background:var(--bg);
+  transition:opacity .8s;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:var(--cyan)}
+#loading .ring{width:70px;height:70px;border-radius:50%;border:3px solid #13314d;border-top-color:var(--edge);animation:spin 1s linear infinite}
+#loading.gone{opacity:0;pointer-events:none}
+#err{display:none;position:fixed;inset:auto 20px 60px;z-index:30;background:#3d0909;border:1px solid #f55;padding:12px;border-radius:6px;font-size:13px}
+@keyframes tick{to{transform:translateX(-100%)}}
+@keyframes blink{50%{filter:brightness(1.6)}}
+@keyframes redplate{50%{box-shadow:0 0 24px #ff2020,0 0 4px #fff}}
+@keyframes vig{0%,100%{opacity:.15}50%{opacity:.9}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:760px){
+  #topbar{padding:6px;gap:5px;flex-wrap:wrap}
+  .lc-pill{font-size:11px;padding:5px 10px}
+  .lc-block{font-size:9px;padding:3px 6px}.lc-block b{font-size:11px}
+  #stardate,#asof{display:none}
+  #cond{min-width:0}
+  #crewBtn{top:auto;bottom:52px;left:8px;min-width:0}
+  #roster{left:8px;right:8px;width:auto;top:auto;bottom:96px;max-height:45vh}
+  #controls{right:8px;bottom:52px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
+  #controls button{min-width:0;padding:8px 10px;font-size:10px}
+  #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:14px 14px 0 0;transform:translateY(110%)}
+  #panel.open{transform:none}
+  .plate{font-size:10px;padding:2px 7px 2px 6px}
+  .bubble{max-width:150px;font-size:10px}
+  #ticker{height:38px;background:linear-gradient(90deg,#ff9c3a 0 70px,rgba(5,10,20,.92) 70px)}
+  #ticker .tag{width:70px;font-size:10px}
+}
+</style>
+</head>
+<body>
+<div id="loading"><div class="ring"></div><div>Initializing bridge systems</div></div>
+<div id="scene"></div>
+<div id="labels"></div>
+<div id="redvig"></div>
+<div id="topbar">
+  <div class="lc-pill">U.S.S. Infinite Ops</div>
+  <div class="lc-block" id="stardate">Stardate<b id="sd">—</b></div>
+  <div class="lc-block">Ship time<b id="clock">—</b></div>
+  <div class="lc-block" id="asof">Status as of<b id="asofv">—</b></div>
+  <div class="spacer"></div>
+  <div class="lc-block" id="cond">Condition<b id="condv">—</b></div>
+</div>
+<button id="crewBtn">☰ Crew roster</button>
+<div id="roster" class="hidden"></div>
+<div id="controls">
+  <button id="resetBtn">⟲ Reset view</button>
+  <button id="bubbleBtn">💬 Bubbles</button>
+  <button id="driftBtn">◎ Drift</button>
+  <button id="glowBtn">✦ Glow</button>
+</div>
+<div id="panel"></div>
+<div id="ticker"><div class="tag">LIVE FEED</div><div class="wrap"><div class="track" id="track"></div></div></div>
+<div id="err"></div>
+
+<script type="application/json" id="status-data">
+{
+ "generatedAt": "2026-11-23T01:55:00-05:00",
+ "captain": {
+  "name": "Derek Dean",
+  "title": "Captain"
+ },
+ "departments": [
+  {
+   "id": "command",
+   "name": "Command / Ops",
+   "color": "#ff9c3a"
+  },
+  {
+   "id": "engineering",
+   "name": "Engineering",
+   "color": "#ffcc33"
+  },
+  {
+   "id": "science",
+   "name": "Science / Research",
+   "color": "#4fc3ff"
+  },
+  {
+   "id": "comms",
+   "name": "Communications / Marketing",
+   "color": "#c38cff"
+  },
+  {
+   "id": "tactical",
+   "name": "Tactical / Finance",
+   "color": "#ff6b8b"
+  },
+  {
+   "id": "personnel",
+   "name": "Personnel",
+   "color": "#9fb4ff"
+  }
+ ],
+ "bots": [
+  {
+   "id": "grokbot",
+   "name": "Grok Bot",
+   "dept": "command",
+   "role": "Primary assistant: takes Derek's requests and routes them to the right bot",
+   "status": "waiting",
+   "work": "Building this command center; FurBaby customizer fix and Blotato setup are queued and on hold.",
+   "waitingOn": "Your or Claude's review of the FurBaby customizer fix; your Blotato sign-in; your OK to post the Telegram intro.",
+   "lastUpdated": "2026-11-23T01:55:00-05:00",
+   "verified": true,
+   "source": "Grok Bot's own records"
+  },
+  {
+   "id": "overseer",
+   "name": "Overseer",
+   "dept": "command",
+   "role": "CEO bot: sets priorities and coordinates the other bots",
+   "status": "waiting",
+   "work": "Leading the Etsy Google Sheets wedding planner launch.",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Overseer chat, Nov 18"
+  },
+  {
+   "id": "seraphina",
+   "name": "Seraphina Vera",
+   "dept": "command",
+   "station": "First Officer",
+   "role": "Chief of staff: coordinates across bots and protects Derek's time",
+   "status": "waiting",
+   "work": "Helping launch the Etsy wedding planner and keeping the Orbital Command ops app on track.",
+   "waitingOn": "Your OK to post her Telegram intro.",
+   "lastUpdated": "2026-11-18T18:27:00-05:00",
+   "verified": true,
+   "source": "Seraphina Vera chat, Nov 18"
+  },
+  {
+   "id": "directory",
+   "name": "Directory",
+   "dept": "engineering",
+   "role": "Builds and grows GroomerList.com",
+   "status": "active",
+   "work": "Confirmed groomerlist.com now redirects to www correctly; 308 groomers listed in 8 cities.",
+   "waitingOn": "As of Nov 18: a contact for groomer claims and your OK on its nightly page, morning brief and weekly report routines (may be resolved since).",
+   "lastUpdated": "2026-11-20T04:59:00-05:00",
+   "verified": true,
+   "source": "Directory chat, Nov 20; Telegram intro, Nov 18"
+  },
+  {
+   "id": "mogul",
+   "name": "Mogul",
+   "dept": "engineering",
+   "role": "Niche directory site builder (StairliftTechs)",
+   "status": "waiting",
+   "work": "Finished the StairliftTechs lead-test plan; advises no ad spend until a local dealer signs an exclusive lead deal. Weekday 8 AM ET brief.",
+   "waitingOn": "Your call on spend, a Google Ads account and any dealer deal or outreach.",
+   "lastUpdated": "2026-11-20T17:51:00-05:00",
+   "verified": true,
+   "source": "Mogul chat, Nov 20"
+  },
+  {
+   "id": "printly",
+   "name": "Printly",
+   "dept": "engineering",
+   "role": "Printful print-on-demand artwork and listings",
+   "status": "blocked",
+   "work": "Cheer Mom tee line is on hold; keeps a reusable transparency checklist for t-shirt art.",
+   "waitingOn": "Your OK to post its Telegram intro. Printful access was not connected as of Oct 13.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Printly chat, Nov 18"
+  },
+  {
+   "id": "ranker",
+   "name": "Ranker",
+   "dept": "engineering",
+   "role": "SEO planner and auditor",
+   "status": "idle",
+   "work": "Delivered the 90-day SEO plan for the stairlift repair-finder to Mogul.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:35:00-05:00",
+   "verified": true,
+   "source": "Ranker chat, Nov 18"
+  },
+  {
+   "id": "reese",
+   "name": "Reese",
+   "dept": "science",
+   "role": "Research bot: sourced answers to any question",
+   "status": "active",
+   "work": "Runs a weekly Tampa Cybercab/Robotaxi watch (plus Texas commercial news), Mondays about 8 AM ET; first run Nov 23.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-19T15:55:00-05:00",
+   "verified": true,
+   "source": "Reese chat, Nov 19"
+  },
+  {
+   "id": "reddi",
+   "name": "Reddi",
+   "dept": "science",
+   "role": "Reddit research assistant",
+   "status": "idle",
+   "work": "Last mapped photo-upload problems and fixes for FurBaby Designs (Oct 30).",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Reddi chat, Nov 18"
+  },
+  {
+   "id": "stormi",
+   "name": "Stormi",
+   "dept": "science",
+   "role": "Story writer (Nightward serial)",
+   "status": "idle",
+   "work": "Writes the Nightward bedtime serial; updated the wedding planner FAQ with the upgrade policy.",
+   "waitingOn": "Your OK to post her Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Stormi chat, Nov 18"
+  },
+  {
+   "id": "guider",
+   "name": "Guider",
+   "dept": "science",
+   "role": "Writes instructional PDF guides to sell",
+   "status": "waiting",
+   "work": "FurBaby Care Guide and printables pack are done; training and DIY pet crafts guides are next.",
+   "waitingOn": "Canva cover artwork; your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Guider chat, Oct 29 and Nov 18"
+  },
+  {
+   "id": "mark",
+   "name": "Mark",
+   "dept": "comms",
+   "role": "Social media marketer and creative director for FurBaby Designs",
+   "status": "active",
+   "work": "Writing brand-host videos and captions; Blotato is connected to Instagram, TikTok, X and Facebook. YouTube linking is next.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:28:00-05:00",
+   "verified": true,
+   "source": "Mark chat, Nov 18"
+  },
+  {
+   "id": "furbabysocial",
+   "name": "FurBaby Social",
+   "dept": "comms",
+   "role": "FurBaby Designs social summaries",
+   "status": "idle",
+   "work": "On hold: publishing is held; only a read-only weekday 6 PM ET summary is set up.",
+   "waitingOn": "Your approval before any publishing.",
+   "lastUpdated": null,
+   "verified": true,
+   "source": "Grok Bot's records (bot's own chat not readable)"
+  },
+  {
+   "id": "blogger",
+   "name": "Blogger",
+   "dept": "comms",
+   "role": "SEO content writer",
+   "status": "active",
+   "work": "Drafted the first two stairlift repair-finder posts (unpublished) and sent Mogul topics for Days 2-10.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:35:00-05:00",
+   "verified": true,
+   "source": "Blogger chat, Nov 18"
+  },
+  {
+   "id": "newsletterer",
+   "name": "Newsletterer",
+   "dept": "comms",
+   "role": "Runs the FurBaby Designs customer newsletter",
+   "status": "waiting",
+   "work": "Setting up Shopify Email for FurBaby Designs; GroomerList and StairliftTechs email work is paused.",
+   "waitingOn": "Whether to remove the paused sign-ups line from its Telegram intro.",
+   "lastUpdated": "2026-11-18T23:35:00-05:00",
+   "verified": true,
+   "source": "Newsletterer chat, Nov 18"
+  },
+  {
+   "id": "ugc",
+   "name": "UGC Creator",
+   "dept": "comms",
+   "role": "AI UGC-style videos in Higgsfield",
+   "status": "waiting",
+   "work": "Set up with starter scripts; ready to make videos.",
+   "waitingOn": "Your first product or campaign brief.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "UGC Creator chat, Nov 13 and Nov 18"
+  },
+  {
+   "id": "higgy",
+   "name": "Higgy",
+   "dept": "comms",
+   "role": "Higgsfield image and video creator",
+   "status": "active",
+   "work": "Preparing FurBaby Designs ad and social clips.",
+   "waitingOn": "Your OK to post its Telegram intro.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "Higgy chat, Nov 18"
+  },
+  {
+   "id": "kaltor",
+   "name": "Kaltor",
+   "dept": "tactical",
+   "role": "Trader bot (paper trading only)",
+   "status": "active",
+   "work": "Running a paper-only swing strategy on Alpaca; Friday had 1 new fill and 2 stops hit. No live money.",
+   "waitingOn": "Live trading stays off until you fund an account and approve.",
+   "lastUpdated": "2026-11-20T15:51:00-05:00",
+   "verified": true,
+   "source": "Kaltor chat, Nov 20"
+  },
+  {
+   "id": "stockwatch",
+   "name": "Stock Watch",
+   "dept": "tactical",
+   "role": "Watches Derek's long-term tickers (report only, no trading)",
+   "status": "active",
+   "work": "Weekly report: all 12 watchlist names fell last week, each more than the S&P 500.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-22T18:13:00-05:00",
+   "verified": true,
+   "source": "Stock Watch chat, Nov 22"
+  },
+  {
+   "id": "cfo",
+   "name": "FurBaby CFO",
+   "dept": "tactical",
+   "role": "Read-only finance tracker for FurBaby Designs",
+   "status": "waiting",
+   "work": "Runs weekday 6 PM and Monday reviews; Shopify only so far. The Nov 17 order was a test, so no real orders yet.",
+   "waitingOn": "A Meta ads data source so it can add ad spend and ROAS.",
+   "lastUpdated": "2026-11-18T18:28:00-05:00",
+   "verified": true,
+   "source": "FurBaby CFO chat, Nov 17-18"
+  },
+  {
+   "id": "sportty",
+   "name": "Sportty",
+   "dept": "tactical",
+   "role": "NBA paper-betting picks vs. Kalshi prices",
+   "status": "active",
+   "work": "Paper bet placed: Nuggets over Bulls (Nov 22). Log: 1 open bet, $0 net.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-22T17:59:00-05:00",
+   "verified": true,
+   "source": "Sportty chat, Nov 22"
+  },
+  {
+   "id": "recruit",
+   "name": "Recruit",
+   "dept": "personnel",
+   "role": "Certwork (verified-trades) project",
+   "status": "active",
+   "work": "Delivered the Certwork compliance roadmap; advises a lawyer's opinion before charging for verification.",
+   "waitingOn": "Nothing reported.",
+   "lastUpdated": "2026-11-18T23:50:00-05:00",
+   "verified": true,
+   "source": "Recruit chat, Nov 18"
+  }
+ ]
+}
+</script>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>
+window.addEventListener('error',e=>{const el=document.getElementById('err');el.style.display='block';el.textContent='Bridge error: '+(e.message||e)+' (needs internet for the 3D library)';});
+setTimeout(()=>{if(!window.__bridgeReady){const el=document.getElementById('err');el.style.display='block';el.textContent='Still loading the 3D engine… this page needs an internet connection the first time (Three.js from unpkg.com).';}},12000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const DATA = JSON.parse(document.getElementById('status-data').textContent || '{}');
+const BOTS = DATA.bots || [];
+const DEPTS = Object.fromEntries((DATA.departments || []).map(d => [d.id, d]));
+const STATUS = {
+  active:  { color: '#38f28a', label: 'Active' },
+  waiting: { color: '#ffb627', label: 'Waiting on Derek' },
+  idle:    { color: '#7d8796', label: 'Idle' },
+  blocked: { color: '#ff3b3b', label: 'Blocked' }
+};
+const stOf = b => STATUS[b.status] ? b.status : 'idle';
+const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
+const qs = new URLSearchParams(location.search);
+
+/* ---------- time helpers ---------- */
+const fmtET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+function etStr(iso) { if (!iso) return 'Not reported'; const d = new Date(iso); return isNaN(d) ? 'Not reported' : fmtET.format(d) + ' ET'; }
+function ago(iso) {
+  if (!iso) return ''; const s = (Date.now() - new Date(iso)) / 1000; if (s < 0) return '';
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' d ago';
+}
+function stardate(d) { const y = d.getUTCFullYear(); const start = Date.UTC(y, 0, 1); const frac = (d - start) / (Date.UTC(y + 1, 0, 1) - start); return (41000 + 1000 * (y - 2024) + 1000 * frac).toFixed(1); }
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- renderer / scene ---------- */
+const host = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance', preserveDrawingBuffer: qs.has('shot') });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+host.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+labelRenderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+scene.fog = new THREE.FogExp2(0x02040a, 0.006);
+
+const portrait = () => innerWidth / innerHeight < 0.8;
+const camera = new THREE.PerspectiveCamera(portrait() ? 70 : (isMobile ? 60 : 50), innerWidth / innerHeight, 0.1, 800);
+const HOME = portrait() ? { pos: new THREE.Vector3(0, 23, 24), target: new THREE.Vector3(0, 0, -0.6) }
+  : { pos: new THREE.Vector3(0, isMobile ? 13 : 11, isMobile ? 19 : 17.5), target: new THREE.Vector3(0, 1.2, -2.2) };
+camera.position.copy(HOME.pos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME.target);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.minDistance = 2.5; controls.maxDistance = 45;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.rotateSpeed = isMobile ? 0.6 : 0.8;
+controls.autoRotateSpeed = 0.25;
+controls.update();
+
+let composer, bloom, glowOn = !qs.has('noglow');
+function setupComposer() {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const scale = isMobile ? 0.5 : 1;
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * scale, innerHeight * scale), isMobile ? 0.55 : 0.7, 0.5, 0.85);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+setupComposer();
+
+/* ---------- lights ---------- */
+scene.add(new THREE.AmbientLight(0x3a4a6a, 1.1));
+const hemi = new THREE.HemisphereLight(0x6fa8ff, 0x0a0c14, 0.9); scene.add(hemi);
+const keyLight = new THREE.PointLight(0x9fd0ff, 60, 30, 1.6); keyLight.position.set(0, 7, 0); scene.add(keyLight);
+const screenLight = new THREE.PointLight(0x7fb4ff, 45, 26, 1.5); screenLight.position.set(0, 3.5, -8.5); scene.add(screenLight);
+const alertLight = new THREE.PointLight(0xff2020, 0, 40, 1.2); alertLight.position.set(0, 6, 2); scene.add(alertLight);
+
+/* ---------- materials ---------- */
+const M = {
+  metal: new THREE.MeshStandardMaterial({ color: 0x1a2232, metalness: 0.55, roughness: 0.45 }),
+  metalDark: new THREE.MeshStandardMaterial({ color: 0x0c111b, metalness: 0.6, roughness: 0.55 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x0a0f18, metalness: 0.5, roughness: 0.38 }),
+  carpet: new THREE.MeshStandardMaterial({ color: 0x1b1530, metalness: 0.05, roughness: 0.95 }),
+  seat: new THREE.MeshStandardMaterial({ color: 0x3a2a1c, metalness: 0.2, roughness: 0.6 }),
+};
+const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, toneMapped: false });
+const holoMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+
+/* ---------- canvas texture helpers ---------- */
+const LC = ['#ff9c3a', '#ffcc66', '#cc99ff', '#9999ff', '#ff6b6b', '#66ccff', '#ffaa90', '#99ccff'];
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); }
+function lcarsStripTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 64);
+  let px = 0, i = 0;
+  while (px < 2048) { const w = 60 + ((i * 97) % 180); x.fillStyle = LC[i % LC.length]; rr(x, px + 4, 14, w, 36, 18); x.fillStyle = '#000'; x.font = 'bold 18px sans-serif'; x.fillText(String(100 + (i * 37) % 900), px + w - 40, 39); px += w + 14; i++; }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function consoleTopTexture(color, seed) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#02060c'; x.fillRect(0, 0, 256, 128);
+  x.fillStyle = color; rr(x, 6, 6, 60, 116, 14);
+  for (let i = 0; i < 12; i++) { const col = i % 4, row = Math.floor(i / 4); x.fillStyle = LC[(i + seed) % LC.length]; rr(x, 76 + col * 44, 10 + row * 38, 38, 30, 6); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/* ---------- starfield outside ---------- */
+{
+  const n = isMobile ? 1800 : 3500, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = 160 + Math.random() * 200, s = Math.sqrt(1 - u * u);
+    p.set([r * s * Math.cos(th), r * u, r * s * Math.sin(th)], i * 3);
+    const k = 0.6 + Math.random() * 0.4, tint = Math.random(); col.set([k * (tint > .8 ? 1 : .8), k * .9, k], i * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  var stars = new THREE.Points(g, new THREE.PointsMaterial({ size: isMobile ? 1.6 : 1.3, sizeAttenuation: false, vertexColors: true, fog: false, toneMapped: false }));
+  scene.add(stars);
+}
+
+/* ---------- room ---------- */
+const ROOM_R = 11.6, PLAT_R = 7.1, PLAT_H = 0.35;
+const room = new THREE.Group(); scene.add(room);
+{
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.4, 96), M.floor); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  const well = new THREE.Mesh(new THREE.CircleGeometry(PLAT_R - 0.15, 96), M.carpet); well.rotation.x = -Math.PI / 2; well.position.y = 0.005; room.add(well);
+  // raised platform ring
+  const plat = new THREE.Mesh(new THREE.RingGeometry(PLAT_R, ROOM_R, 128, 1), M.metal); plat.rotation.x = -Math.PI / 2; plat.position.y = PLAT_H; room.add(plat);
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(PLAT_R, PLAT_R, PLAT_H, 128, 1, true), M.metalDark); step.position.y = PLAT_H / 2; room.add(step);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(PLAT_R, 0.025, 6, 160), glow(0x59d8ff)); edge.rotation.x = Math.PI / 2; edge.position.y = PLAT_H + 0.01; room.add(edge);
+  // floor rings in the well
+  for (const r of [2.4, 4.6]) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.03, 128), glow(0x2a6c9a, 0.6)); m.rotation.x = -Math.PI / 2; m.position.y = 0.012; room.add(m); }
+  // perimeter wall (open at front for viewscreen)
+  const wallH = 2.6, gap = THREE.MathUtils.degToRad(36);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(ROOM_R, ROOM_R, wallH, 128, 1, true, Math.PI + gap, Math.PI * 2 - gap * 2),
+    new THREE.MeshStandardMaterial({ color: 0x141b29, metalness: 0.5, roughness: 0.5, side: THREE.BackSide }));
+  wall.position.y = PLAT_H + wallH / 2; room.add(wall);
+  const strip = new THREE.Mesh(new THREE.CylinderGeometry(ROOM_R - 0.03, ROOM_R - 0.03, 0.32, 128, 1, true, Math.PI + gap, Math.PI * 2 - gap * 2),
+    new THREE.MeshBasicMaterial({ map: lcarsStripTexture(), side: THREE.BackSide, toneMapped: false }));
+  strip.position.y = PLAT_H + 1.75; room.add(strip); room.userData.strip = strip;
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(ROOM_R - 0.05, 0.04, 6, 160, Math.PI * 2 - gap * 2), glow(0xff9c3a));
+  rail.rotation.set(Math.PI / 2, 0, 0); rail.rotation.z = -Math.PI / 2 + gap; rail.position.y = PLAT_H + wallH; room.add(rail);
+  // dome ribs + halo
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.06, 8, 160), glow(0x59d8ff, 0.9)); halo.rotation.x = Math.PI / 2; halo.position.y = 6.2; room.add(halo); room.userData.halo = halo;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 0.35, 48), M.metal); hub.position.y = 6.9; room.add(hub);
+  const hubGlow = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), glow(0x9fe3ff)); hubGlow.rotation.x = Math.PI / 2; hubGlow.position.y = 6.71; room.add(hubGlow);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3) continue;
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(Math.sin(a) * ROOM_R, PLAT_H + wallH, Math.cos(a) * ROOM_R),
+      new THREE.Vector3(Math.sin(a) * 9.5, 6.4, Math.cos(a) * 9.5), new THREE.Vector3(Math.sin(a) * 1.6, 6.9, Math.cos(a) * 1.6));
+    room.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.07, 6), M.metal));
+  }
+  // front wall + viewscreen frame
+  const fw = new THREE.Mesh(new THREE.BoxGeometry(15, 7.4, 0.4), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.5 }));
+  fw.position.set(0, 3.7, -ROOM_R - 0.05); room.add(fw);
+  for (const sx of [-1, 1]) {
+    const pill = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.6, 0.1), glow(sx < 0 ? 0xff9c3a : 0xcc99ff)); pill.position.set(sx * 6.75, 3.6, -ROOM_R + 0.2); room.add(pill);
+  }
+}
+/* ---------- viewscreen (warp shader) ---------- */
+const warpUniforms = { uTime: { value: 0 }, uWarp: { value: 1 } };
+const SCREEN = { w: 12, h: 5, y: 3.65, z: -ROOM_R + 0.18 };
+{
+  const mat = new THREE.ShaderMaterial({
+    uniforms: warpUniforms, toneMapped: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime; uniform float uWarp;
+      float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+      float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        vec2 uv=vUv-0.5; uv.x*=2.4;
+        float r=length(uv); float a=atan(uv.y,uv.x)/6.28318+0.5;
+        vec3 col=vec3(0.0);
+        // nebula
+        float n=noise(uv*3.0+vec2(uTime*0.02,0.0))*0.6+noise(uv*7.0-uTime*0.03)*0.4;
+        col+=vec3(0.10,0.04,0.22)*n*1.4+vec3(0.0,0.08,0.18)*(1.0-n);
+        for(int L=0;L<3;L++){
+          float fl=float(L); float seg=160.0+fl*110.0;
+          float f=a*seg; float id=floor(f); float fr=fract(f);
+          float hh=h1(id+fl*31.7);
+          float z=fract(hh*9.1+uTime*(0.10+hh*0.25)*(0.25+uWarp*1.6));
+          float rad=pow(z,2.2)*1.9;
+          float len=0.004+uWarp*0.30*z*z;
+          float inStreak=smoothstep(rad-len,rad,r)*(1.0-step(rad,r));
+          float w=1.0-smoothstep(0.0,0.10+0.12*(1.0-uWarp),abs(fr-0.5));
+          float b=inStreak*w*smoothstep(0.0,0.25,z)*step(0.55,hh+0.25*uWarp);
+          col+=b*mix(vec3(0.55,0.75,1.0),vec3(1.0),hh)*(1.4+fl*0.3);
+        }
+        col+=vec3(0.35,0.55,1.0)*exp(-r*7.0)*(0.4+uWarp*0.9);
+        // scanlines + vignette + frame glow
+        col*=0.9+0.1*sin(vUv.y*600.0+uTime*4.0);
+        vec2 e=abs(vUv-0.5)*2.0; float vig=smoothstep(1.05,0.6,max(e.x,e.y)); col*=vig;
+        gl_FragColor=vec4(col,1.0);
+      }`
+  });
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), mat); scr.position.set(0, SCREEN.y, SCREEN.z); room.add(scr);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(SCREEN.w + 0.35, SCREEN.h + 0.35, 0.1), M.metalDark); frame.position.set(0, SCREEN.y, SCREEN.z - 0.07); room.add(frame);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(SCREEN.w + 0.4, 0.07, 0.12), glow(0x59d8ff)); top.position.set(0, SCREEN.y + SCREEN.h / 2 + 0.2, SCREEN.z); room.add(top);
+}
+/* viewscreen ticker (canvas) */
+const tick = { c: document.createElement('canvas'), x: 0, items: [] };
+tick.c.width = 2048; tick.c.height = 96; tick.ctx = tick.c.getContext('2d');
+tick.tex = new THREE.CanvasTexture(tick.c); tick.tex.colorSpace = THREE.SRGBColorSpace;
+{
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.w * 96 / 2048), new THREE.MeshBasicMaterial({ map: tick.tex, toneMapped: false, transparent: true }));
+  m.position.set(0, SCREEN.y - SCREEN.h / 2 + 0.36, SCREEN.z + 0.02); room.add(m);
+}
+function drawTicker(dt) {
+  const x = tick.ctx; x.clearRect(0, 0, 2048, 96);
+  x.fillStyle = 'rgba(0,8,20,0.78)'; x.fillRect(0, 10, 2048, 76);
+  x.fillStyle = '#ff9c3a'; rr(x, 0, 10, 210, 76, 0); x.fillStyle = '#000'; x.font = 'bold 34px sans-serif'; x.fillText('LATEST', 40, 60);
+  x.save(); x.beginPath(); x.rect(220, 0, 1828, 96); x.clip();
+  x.font = '600 36px sans-serif';
+  if (!tick.total) { tick.total = 0; for (const it of tick.items) { it.w1 = x.measureText(it.name.toUpperCase() + '  ').width; x.font = '400 36px sans-serif'; it.w2 = x.measureText(it.text).width + 90; x.font = '600 36px sans-serif'; tick.total += it.w1 + it.w2; } }
+  tick.x -= dt * 130; if (tick.x < -tick.total) tick.x += tick.total;
+  let px = 2048 + tick.x; if (px > 2048) px -= tick.total;
+  for (let rep = 0; rep < 3; rep++) for (const it of tick.items) {
+    if (px > 2048) break;
+    if (px + it.w1 + it.w2 > 220) {
+      x.font = '600 36px sans-serif'; x.fillStyle = it.color; x.fillText(it.name.toUpperCase(), px, 60);
+      x.font = '400 36px sans-serif'; x.fillStyle = '#dfe9ff'; x.fillText(it.text, px + it.w1, 60);
+    }
+    px += it.w1 + it.w2;
+  }
+  x.restore(); tick.tex.needsUpdate = true;
+}
+
+/* ---------- captain's chair ---------- */
+const CAPTAIN_POS = new THREE.Vector3(0, 0, 1.3);
+const clickables = [];
+{
+  const g = new THREE.Group(); g.position.copy(CAPTAIN_POS); room.add(g);
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.16, 48), M.metal); dais.position.y = 0.08; g.add(dais);
+  const daisRing = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.025, 6, 96), glow(0xffffff)); daisRing.rotation.x = Math.PI / 2; daisRing.position.y = 0.17; g.add(daisRing);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.5, 16), M.metalDark); post.position.y = 0.4; g.add(post);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.85), M.seat); seat.position.y = 0.72; g.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.18), M.seat); back.position.set(0, 1.35, 0.38); back.rotation.x = -0.12; g.add(back);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.9), M.metal); arm.position.set(sx * 0.58, 0.95, 0.02); g.add(arm);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.5), glow(sx < 0 ? 0xff9c3a : 0x59d8ff)); pad.rotation.x = -Math.PI / 2; pad.position.set(sx * 0.58, 1.025, -0.05); g.add(pad);
+  }
+  [dais, seat, back].forEach(m => { m.userData.captain = true; clickables.push(m); });
+  const lab = document.createElement('div'); lab.className = 'captain'; lab.textContent = '★ CAPTAIN · ' + (DATA.captain?.name || 'Derek').split(' ')[0].toUpperCase();
+  lab.addEventListener('click', e => { e.stopPropagation(); openCaptain(); });
+  const o = new CSS2DObject(lab); o.position.set(0, 2.35, 0.35); g.add(o);
+}
+
+/* ---------- department layout ---------- */
+const deg = THREE.MathUtils.degToRad;
+const PERIM = { science: [-48, -95], engineering: [48, 95], comms: [-112, -167], tactical: [117, 162], personnel: [180, 180] };
+const STATION_R = 9.25;
+function perimPos(thetaDeg) { const t = deg(thetaDeg); return new THREE.Vector3(Math.sin(t) * STATION_R, PLAT_H, -Math.cos(t) * STATION_R); }
+const CMD_SPOTS = [new THREE.Vector3(-1.9, 0, -4.4), new THREE.Vector3(1.9, 0, -4.4), new THREE.Vector3(-2.7, 0, 1.4), new THREE.Vector3(2.7, 0, 1.4), new THREE.Vector3(0, 0, -5.6)];
+const byDept = {}; BOTS.forEach(b => (byDept[b.dept] ||= []).push(b));
+const layout = [];
+for (const [dept, list] of Object.entries(byDept)) {
+  if (dept === 'command' || !PERIM[dept]) {
+    list.forEach((b, i) => layout.push({ bot: b, pos: CMD_SPOTS[i % CMD_SPOTS.length].clone(), look: CAPTAIN_POS }));
+  } else {
+    const [a0, a1] = PERIM[dept];
+    list.forEach((b, i) => { const t = list.length === 1 ? (a0 + a1) / 2 : a0 + (a1 - a0) * i / (list.length - 1); layout.push({ bot: b, pos: perimPos(t), look: new THREE.Vector3(0, PLAT_H, 0), theta: t }); });
+  }
+}
+// department floor arcs + labels
+for (const [dept, [a0, a1]] of Object.entries(PERIM)) {
+  if (!byDept[dept]) continue; const d = DEPTS[dept] || { color: '#fff', name: dept };
+  const lo = Math.min(a0, a1) - 7, hi = Math.max(a0, a1) + 7;
+  const arc = new THREE.Mesh(new THREE.RingGeometry(10.55, 10.75, 64, 1, Math.PI / 2 - deg(hi), deg(hi - lo)), glow(d.color, 0.85));
+  arc.rotation.x = -Math.PI / 2; arc.position.y = PLAT_H + 0.012; room.add(arc);
+  const el = document.createElement('div'); el.className = 'deptlabel'; el.style.color = d.color; el.textContent = d.name.split(' / ')[0];
+  const lp = perimPos((a0 + a1) / 2).multiplyScalar(11.15 / STATION_R); lp.y = PLAT_H + 0.1;
+  const o = new CSS2DObject(el); o.position.copy(lp); room.add(o);
+}
+{ // command well label
+  const d = DEPTS.command || { color: '#ff9c3a', name: 'Command' };
+  const el = document.createElement('div'); el.className = 'deptlabel'; el.style.color = d.color; el.textContent = 'Command · Ops';
+  const o = new CSS2DObject(el); o.position.set(0, 0.05, -3.2); room.add(o);
+}
+
+/* ---------- stations ---------- */
+const EMBLEM = {
+  command: () => new THREE.OctahedronGeometry(0.16), engineering: () => new THREE.TorusGeometry(0.14, 0.035, 6, 16),
+  science: () => new THREE.IcosahedronGeometry(0.16), comms: () => new THREE.TorusKnotGeometry(0.1, 0.03, 48, 6),
+  tactical: () => new THREE.TetrahedronGeometry(0.18), personnel: () => new THREE.DodecahedronGeometry(0.15)
+};
+const stations = []; const topTexCache = {};
+let bubbleMode = 'auto'; let hovered = null; const BUBBLE_LABEL = { auto: '💬 Bubbles: near', all: '💬 Bubbles: all', off: '💬 Bubbles: off' };
+layout.forEach(({ bot, pos, look }, idx) => {
+  const d = DEPTS[bot.dept] || { color: '#9fb4ff', name: bot.dept };
+  const col = new THREE.Color(d.color), st = stOf(bot), sc = new THREE.Color(STATUS[st].color);
+  const g = new THREE.Group(); g.position.copy(pos); g.lookAt(look.x, pos.y, look.z); room.add(g);
+  const parts = [];
+  // pedestal & desk
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.9, 0.55), M.metal); ped.position.set(0, 0.45, -0.1); g.add(ped); parts.push(ped);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.75), M.metalDark); desk.position.set(0, 0.98, 0.05); desk.rotation.x = 0.42; g.add(desk); parts.push(desk);
+  const tex = topTexCache[bot.dept] ||= consoleTopTexture(d.color, idx);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.62), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xbbbbbb }));
+  top.position.set(0, 1.025, 0.07); top.rotation.x = -Math.PI / 2 + 0.42; g.add(top); parts.push(top);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(1.27, 0.035, 0.57), glow(col)); trim.position.set(0, 0.06, -0.1); g.add(trim);
+  // rear display (animated canvas)
+  const dc = document.createElement('canvas'); dc.width = 512; dc.height = 256; const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.68), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false })); disp.position.set(0, 1.78, -0.32); g.add(disp); parts.push(disp);
+  const dframe = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.78, 0.06), M.metalDark); dframe.position.set(0, 1.78, -0.36); g.add(dframe); parts.push(dframe);
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.06), M.metalDark); stem.position.set(0, 1.2, -0.36); g.add(stem);
+  // blinking lights along the desk edge
+  const blinks = [];
+  for (let i = 0; i < 9; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.04), glow(new THREE.Color(LC[(i + idx) % LC.length])));
+    m.position.set(-0.56 + i * 0.14, 0.84, 0.43); g.add(m); blinks.push({ m, next: Math.random() * 2, on: true, base: m.material.color.clone() });
+  }
+  // status light + floor ring
+  const sl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), glow(sc)); sl.position.set(0.62, 2.22, -0.33); g.add(sl);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.05, 48), glow(sc, 0.55)); ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.015, 0.05); g.add(ring);
+  // hologram: projector, beam, figure, emblem
+  const holo = new THREE.Group(); holo.position.set(-0.45, 1.12, 0.12); g.add(holo);
+  const proj = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.05, 16), glow(col)); holo.add(proj);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.06, 0.9, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  beam.position.y = 0.47; holo.add(beam);
+  const fig = new THREE.Group(); fig.position.y = 0.5; holo.add(fig);
+  const hm = holoMat(col.clone().multiplyScalar(0.7));
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.2, 4, 10), hm); body.position.y = 0.05; fig.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), hm); head.position.y = 0.31; fig.add(head);
+  const wire = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.25, toneMapped: false })); wire.position.y = 0.16; fig.add(wire);
+  const emblem = new THREE.Mesh((EMBLEM[bot.dept] || EMBLEM.personnel)(), new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false }));
+  emblem.scale.setScalar(0.55); fig.add(emblem);
+  [body, head].forEach(m => parts.push(m));
+  parts.forEach(m => { m.userData.botId = bot.id; clickables.push(m); });
+  // labels
+  const plate = document.createElement('div'); plate.className = 'plate' + (st === 'blocked' ? ' blocked' : ''); plate.style.setProperty('--c', d.color);
+  plate.innerHTML = `<span class="dot" style="color:${STATUS[st].color}"></span>${esc(bot.name)}`;
+  plate.addEventListener('click', e => { e.stopPropagation(); focusBot(bot.id); });
+  const plateObj = new CSS2DObject(plate); plateObj.position.set(0, 2.42, -0.3); g.add(plateObj);
+  const bub = document.createElement('div'); bub.className = 'bubble'; bub.style.setProperty('--c', STATUS[st].color);
+  const line = bot.work && bot.verified !== false ? bot.work : 'Status not yet reported.';
+  bub.textContent = line.length > 92 ? line.slice(0, 89).trimEnd() + '…' : line;
+  bub.addEventListener('click', e => { e.stopPropagation(); focusBot(bot.id); });
+  const bubObj = new CSS2DObject(bub); bubObj.position.set(0, 2.95, -0.3); g.add(bubObj);
+  stations.push({ bot, g, st, sl, ring, holo, fig, emblem, beam, blinks, plate, bub, plateObj, bubObj, dc, dtex, col: d.color, phase: Math.random() * 6.28 });
+});
+
+function drawDisplay(s, t) {
+  const x = s.dc.getContext('2d'), b = s.bot, sc = STATUS[s.st].color;
+  x.fillStyle = '#010409'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = s.col; rr(x, 0, 0, 24, 256, 0); rr(x, 0, 0, 512, 46, 0);
+  x.fillStyle = '#000'; x.font = 'bold 30px sans-serif'; x.fillText(b.name.toUpperCase(), 36, 34);
+  x.fillStyle = sc; rr(x, 36, 62, 150, 34, 17); x.fillStyle = '#000'; x.font = 'bold 18px sans-serif'; x.fillText(STATUS[s.st].label.toUpperCase().slice(0, 14), 48, 85);
+  // animated bars
+  for (let i = 0; i < 14; i++) {
+    const h = 20 + 60 * (0.5 + 0.5 * Math.sin(t * (1.2 + i * 0.13) + i * 1.7 + s.phase)) * (s.st === 'idle' ? 0.3 : 1);
+    x.fillStyle = LC[i % LC.length]; x.fillRect(206 + i * 21, 150 - h, 15, h);
+  }
+  // waveform
+  x.strokeStyle = s.col; x.lineWidth = 3; x.beginPath();
+  for (let i = 0; i <= 460; i += 6) { const yy = 205 + Math.sin(i * 0.04 + t * 3 + s.phase) * 16 * Math.sin(t * 0.7 + i * 0.01); i ? x.lineTo(36 + i, yy) : x.moveTo(36, yy); }
+  x.stroke();
+  x.fillStyle = '#6f86ab'; x.font = '16px monospace'; x.fillText(('0000' + ((t * 60 + s.phase * 999) | 0)).slice(-5) + ' · ' + (DEPTS[b.dept]?.name || '').toUpperCase().slice(0, 18), 36, 128);
+  s.dtex.needsUpdate = true;
+}
+
+/* ---------- HUD: roster, ticker, condition ---------- */
+function buildRoster() {
+  const r = document.getElementById('roster'); let html = '';
+  const order = ['command', 'engineering', 'science', 'comms', 'tactical', 'personnel', ...Object.keys(byDept).filter(k => !DEPTS[k])];
+  for (const dept of order) {
+    const list = byDept[dept]; if (!list) continue; const d = DEPTS[dept] || { name: dept, color: '#9fb4ff' };
+    html += `<h4 style="background:${d.color}">${esc(d.name)}</h4>`;
+    for (const b of list) { const st = stOf(b); html += `<div class="crew" data-id="${esc(b.id)}"><span class="dot s-${st}"></span><span class="nm">${esc(b.name)}</span><span class="st">${STATUS[st].label.replace(' on Derek', '')}</span></div>`; }
+  }
+  r.innerHTML = html;
+  r.querySelectorAll('.crew').forEach(el => el.addEventListener('click', () => { focusBot(el.dataset.id); if (isMobile) r.classList.add('hidden'); }));
+}
+buildRoster();
+const sorted = [...BOTS].sort((a, b) => (new Date(b.lastUpdated || 0)) - (new Date(a.lastUpdated || 0)));
+tick.items = sorted.map(b => ({ name: b.name, text: (b.work || 'Status not yet reported.'), color: DEPTS[b.dept]?.color || '#fff' }));
+document.getElementById('track').innerHTML = sorted.map(b => `<span class="item"><b style="color:${DEPTS[b.dept]?.color || '#fff'}">${esc(b.name.toUpperCase())}</b> · ${esc(b.work || 'Status not yet reported.')} <span style="color:#7f93b5">(${b.lastUpdated ? esc(ago(b.lastUpdated)) : 'time n/a'})</span></span>`).join('');
+const counts = { active: 0, waiting: 0, idle: 0, blocked: 0 }; BOTS.forEach(b => counts[stOf(b)]++);
+const condEl = document.getElementById('cond'), condV = document.getElementById('condv');
+const redAlert = counts.blocked > 0;
+if (redAlert) { condEl.className = 'lc-block red'; condV.textContent = `RED ALERT · ${counts.blocked} blocked`; document.body.classList.add('redalert'); }
+else if (counts.waiting) { condEl.className = 'lc-block yellow'; condV.textContent = `Yellow · ${counts.waiting} need you`; }
+else { condEl.className = 'lc-block green'; condV.textContent = 'Green · all clear'; }
+document.getElementById('asofv').textContent = etStr(DATA.generatedAt);
+
+/* ---------- panel ---------- */
+const panel = document.getElementById('panel');
+let selected = null;
+function openPanel(html) { panel.innerHTML = html; panel.classList.add('open'); panel.querySelector('.x').onclick = () => { closePanel(); resetView(); }; }
+function closePanel() { panel.classList.remove('open'); selected = null; document.querySelectorAll('.crew.sel').forEach(e => e.classList.remove('sel')); }
+function showBot(b) {
+  const d = DEPTS[b.dept] || { name: b.dept, color: '#9fb4ff' }, st = stOf(b), S = STATUS[st];
+  const work = b.work && b.verified !== false ? b.work : 'Status not yet reported.';
+  openPanel(`<div class="hdr"><div class="bar" style="background:${d.color}"></div><div><h2>${esc(b.name)}</h2><div class="dept">${esc(d.name)}${b.station ? ' · ' + esc(b.station) : ''}</div></div><button class="x" aria-label="Close">✕</button></div>
+   <div class="sec"><span class="chip" style="color:${S.color}"><span class="dot" style="width:8px;height:8px"></span>${S.label}</span></div>
+   <div class="sec"><div class="lbl">Role</div><div class="val">${esc(b.role || '—')}</div></div>
+   <div class="sec"><div class="lbl">Current work</div><div class="val">${esc(work)}</div></div>
+   <div class="sec"><div class="lbl">Waiting on Derek</div><div class="val">${esc(b.waitingOn || 'Nothing reported.')}</div></div>
+   <div class="sec"><div class="lbl">Last updated</div><div class="val">${esc(etStr(b.lastUpdated))}${b.lastUpdated ? ' <span style="color:#7f93b5">· ' + esc(ago(b.lastUpdated)) + '</span>' : ''}</div></div>
+   ${b.source ? `<div class="src">Source: ${esc(b.source)}</div>` : ''}`);
+}
+function openCaptain() {
+  closePanel(); flyTo(CAPTAIN_POS.clone().add(new THREE.Vector3(0, 3.2, 4.2)), CAPTAIN_POS.clone().add(new THREE.Vector3(0, 1, -2)));
+  const need = BOTS.filter(b => ['waiting', 'blocked'].includes(stOf(b)));
+  openPanel(`<div class="hdr"><div class="bar" style="background:#fff"></div><div><h2>Captain ${esc((DATA.captain?.name || 'Derek'))}</h2><div class="dept">Bridge summary</div></div><button class="x" aria-label="Close">✕</button></div>
+   <div class="sec"><div class="val"><span style="color:var(--active)">● ${counts.active} active</span> &nbsp; <span style="color:var(--waiting)">● ${counts.waiting} waiting on you</span> &nbsp; <span style="color:var(--idle)">● ${counts.idle} idle</span> &nbsp; <span style="color:var(--blocked)">● ${counts.blocked} blocked</span></div></div>
+   <div class="sec"><div class="lbl">Waiting on you</div><ul>${need.map(b => `<li><b>${esc(b.name)}:</b> ${esc(b.waitingOn || '')}</li>`).join('') || '<li>Nothing right now.</li>'}</ul></div>
+   <div class="src">Statuses as of ${esc(etStr(DATA.generatedAt))}</div>`);
+}
+
+/* ---------- camera animation ---------- */
+let fly = null, lastInteract = performance.now(), driftOn = true;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function flyTo(pos, target, dur = 1.5) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, s: performance.now(), dur: dur * 1000 }; controls.autoRotate = false; lastInteract = performance.now(); }
+function focusBot(id) {
+  const s = stations.find(s => s.bot.id === id); if (!s) return;
+  selected = id; showBot(s.bot);
+  document.querySelectorAll('.crew').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
+  const p = s.g.position.clone(); const toC = new THREE.Vector3().subVectors(new THREE.Vector3(0, p.y, 0), p); toC.y = 0;
+  if (toC.length() < 0.1) toC.set(0, 0, 1);
+  if (s.bot.dept === 'command') toC.subVectors(CAPTAIN_POS, p).setY(0);
+  toC.normalize();
+  const dist = isMobile ? 5.2 : 5.0;
+  const target = p.clone().add(new THREE.Vector3(0, isMobile ? 1.0 : 1.6, 0));
+  const pos = p.clone().addScaledVector(toC, dist).add(new THREE.Vector3(0, 2.6, 0));
+  if (!isMobile && innerWidth > 900) { const right = new THREE.Vector3().crossVectors(toC, new THREE.Vector3(0, 1, 0)).normalize(); pos.addScaledVector(right, -1.3); target.addScaledVector(right, -1.3); }
+  flyTo(pos, target);
+}
+function resetView() { closePanel(); flyTo(HOME.pos.clone(), HOME.target.clone(), 1.8); }
+controls.addEventListener('start', () => { fly = null; controls.autoRotate = false; lastInteract = performance.now(); });
+
+/* ---------- picking ---------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
+  if (moved > 8 || dt > 600) return;
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(clickables, false)[0];
+  if (hit?.object.userData.botId) focusBot(hit.object.userData.botId); else if (hit?.object.userData.captain) openCaptain();
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (isMobile || e.buttons) return; ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(clickables, false)[0]; renderer.domElement.style.cursor = hit ? 'pointer' : 'grab'; hovered = hit?.object.userData.botId || null;
+});
+
+/* ---------- buttons ---------- */
+const $ = id => document.getElementById(id);
+$('resetBtn').onclick = resetView;
+const bubbleBtn = $('bubbleBtn'); const syncBtns = () => { bubbleBtn.textContent = BUBBLE_LABEL[bubbleMode]; bubbleBtn.classList.toggle('off', bubbleMode === 'off'); $('driftBtn').classList.toggle('off', !driftOn); $('glowBtn').classList.toggle('off', !glowOn); };
+bubbleBtn.onclick = () => { bubbleMode = { auto: 'all', all: 'off', off: 'auto' }[bubbleMode]; syncBtns(); };
+$('driftBtn').onclick = () => { driftOn = !driftOn; if (!driftOn) controls.autoRotate = false; syncBtns(); };
+$('glowBtn').onclick = () => { glowOn = !glowOn; syncBtns(); };
+$('crewBtn').onclick = () => $('roster').classList.toggle('hidden');
+if (!isMobile) $('roster').classList.remove('hidden');
+syncBtns();
+addEventListener('keydown', e => { if (e.key === 'Escape') resetView(); });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.fov = portrait() ? 70 : (isMobile ? 60 : 50); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- floor pulse ---------- */
+const pulse = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), glow(0x59d8ff, 0.5)); pulse.rotation.x = -Math.PI / 2; pulse.position.y = 0.02; room.add(pulse);
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock(); let rr_i = 0, tickAcc = 0, hudAcc = 1;
+const tmp = new THREE.Vector3();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, now = performance.now();
+  // warp cycle: cruise at warp, occasionally drop to impulse
+  const cyc = (Math.sin(t * 0.07) + 1) / 2; warpUniforms.uWarp.value = 0.15 + 0.85 * THREE.MathUtils.smoothstep(cyc, 0.25, 0.6);
+  warpUniforms.uTime.value = t;
+  screenLight.intensity = 30 + 25 * warpUniforms.uWarp.value + Math.sin(t * 9) * 2;
+  room.userData.strip.material.map.offset.x = (t * 0.01) % 1;
+  room.userData.halo.material.opacity = 0.6 + 0.3 * Math.sin(t * 1.3);
+  stars.rotation.y = t * 0.004;
+  // floor pulse
+  const pp = (t % 4) / 4; pulse.scale.setScalar(0.5 + pp * 6.4); pulse.material.opacity = 0.45 * (1 - pp);
+  // red alert
+  if (redAlert) { const a = (Math.sin(t * 4) + 1) / 2; alertLight.intensity = 40 * a; hemi.color.setRGB(0.43 + 0.5 * a, 0.66 - 0.4 * a, 1 - 0.7 * a); }
+  // stations
+  for (const s of stations) {
+    s.fig.rotation.y += dt * 0.9; s.fig.position.y = 0.5 + Math.sin(t * 1.6 + s.phase) * 0.04;
+    s.emblem.position.set(Math.cos(t * 1.5 + s.phase) * 0.26, 0.2 + Math.sin(t * 2 + s.phase) * 0.08, Math.sin(t * 1.5 + s.phase) * 0.26);
+    s.emblem.rotation.x += dt * 1.3; s.emblem.rotation.y += dt * 0.9;
+    s.beam.material.opacity = 0.06 + 0.03 * Math.sin(t * 7 + s.phase);
+    for (const bl of s.blinks) if (t > bl.next) { bl.on = !bl.on; bl.next = t + (bl.on ? 0.4 + Math.random() * 2.2 : 0.1 + Math.random() * 0.5); bl.m.material.color.copy(bl.base).multiplyScalar(bl.on ? 1 : 0.12); }
+    let k = 1;
+    if (s.st === 'blocked') k = 0.25 + 0.75 * ((Math.sin(t * 8) + 1) / 2);
+    else if (s.st === 'waiting') k = 0.45 + 0.55 * ((Math.sin(t * 2.4 + s.phase) + 1) / 2);
+    else if (s.st === 'active') k = 0.85 + 0.15 * Math.sin(t * 1.2 + s.phase);
+    else k = 0.55;
+    s.sl.material.color.set(STATUS[s.st].color).multiplyScalar(k * (s.st === 'idle' ? 0.8 : 1.6));
+    s.ring.material.opacity = (s.st === 'blocked' ? 0.9 : 0.45) * k;
+    if (s.st === 'blocked') s.ring.scale.setScalar(1 + 0.25 * ((t * 1.5) % 1)); 
+    // label LOD
+    s.g.getWorldPosition(tmp); const dist = tmp.distanceTo(camera.position);
+    const sel = selected === s.bot.id;
+    s.plate.style.opacity = sel ? 1 : THREE.MathUtils.clamp(1.6 - dist / 30, 0.35, 1);
+    const showB = sel || hovered === s.bot.id || bubbleMode === 'all' || (bubbleMode === 'auto' && dist < (isMobile ? 12 : 15));
+    s.bubObj.visible = showB;
+    if (showB) s.bub.style.opacity = (sel || hovered === s.bot.id) ? 1 : THREE.MathUtils.clamp(2.2 - dist / 14, 0.45, 1);
+  }
+  // round-robin display redraw
+  if (stations.length) { for (let i = 0; i < (isMobile ? 1 : 2); i++) { drawDisplay(stations[rr_i % stations.length], t); rr_i++; } }
+  tickAcc += dt; if (tickAcc > (isMobile ? 1 / 24 : 1 / 45)) { drawTicker(tickAcc); tickAcc = 0; }
+  hudAcc += dt; if (hudAcc > 1) { hudAcc = 0; const d = new Date(); $('clock').textContent = fmtClock.format(d) + ' ET'; $('sd').textContent = stardate(d); }
+  // camera
+  if (fly) {
+    const k2 = Math.min(1, (now - fly.s) / fly.dur), e = ease(k2);
+    camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (k2 >= 1) fly = null;
+  } else if (driftOn && !selected && now - lastInteract > 9000 && !qs.has('shot')) controls.autoRotate = true;
+  controls.update();
+  if (glowOn) composer.render(); else renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+// expose for testing
+window.__bridge = { focusBot, resetView, openCaptain, stations: stations.length, view: (px, py, pz, tx, ty, tz) => flyTo(new THREE.Vector3(px, py, pz), new THREE.Vector3(tx, ty, tz), 0.01) };
+for (const s of stations) drawDisplay(s, 0);
+frame();
+window.__bridgeReady = true;
+setTimeout(() => document.getElementById('loading').classList.add('gone'), 400);
+document.getElementById('err').style.display = 'none';
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "local.embed@1.0.0": {
+    "driver": "ollama-embed",
+    "url": "http://127.0.0.1:11434/api/embed",
+    "model": "embeddinggemma"
+  },
+  "local.search@1.0.0": {
+    "driver": "qdrant-query",
+    "url": "http://127.0.0.1:6333/collections/notes/points/query"
+  },
+  "local.notify@1.0.0": {
+    "driver": "webhook",
+    "url": "http://127.0.0.1:5678/webhook/retrieval"
+  },
+  "local.chat@1.0.0": {
+    "driver": "ollama-chat",
+    "url": "http://127.0.0.1:11434/api/chat",
+    "model": "gemma3"
+  },
+  "orbital.status@1.0.0": {
+    "driver": "mcp-tool",
+    "url": "http://127.0.0.1:8787/mcp",
+    "tool": "orbital_capabilities"
+  },
+  "orbital.mission@1.0.0": {
+    "driver": "mcp-tool",
+    "url": "http://127.0.0.1:8787/mcp",
+    "tool": "orbital_get_mission"
+  }
+}
+

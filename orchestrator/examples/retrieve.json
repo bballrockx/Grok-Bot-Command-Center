@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "steps": [
+    "local.embed@1.0.0",
+    "local.search@1.0.0",
+    "local.notify@1.0.0"
+  ]
+}
+
